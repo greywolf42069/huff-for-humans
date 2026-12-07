@@ -41,7 +41,7 @@ The owner is trusted with mint authority in the current design. Owner compromise
 ## Trust assumptions and limitations
 
 - The owner is trusted with mint authority and can increase supply arbitrarily within uint256 limits. Mint balance and supply additions now reject overflow; transfer credits and permit nonce increments also have explicit overflow guards.
-- EIP-712 domain separator is cached at deployment. A chain-ID change can make it stale unless the implementation is changed to recompute or otherwise handle the fork.
+- The EIP-712 domain separator is cached with its deployment chain ID. The getter falls back to recomputation if `CHAINID` changes, and permit always uses the current chain ID.
 - Permit currently uses the EVM `ecrecover` precompile. Contract-wallet (EIP-1271) signatures are outside the current feature set.
 - The test harness, compiler binary, dependency revisions, and CI artifact sources must be pinned for reproducible results.
 - This model does not cover compiler vulnerabilities, consensus failures, malicious RPC infrastructure, or economic token design.
@@ -57,7 +57,8 @@ Remaining work:
 - Test one-byte-short and exact-length boundaries for every selector, plus trailing calldata behavior.
 - Complete an independent stack-effect review of every macro and every conditional branch.
 - Verify all return values, revert conditions, and event encodings against the intended interface.
-- Pin the compiler asset by checksum and pin GitHub Actions to immutable commit SHAs.
+- Pin GitHub Actions to immutable commit SHAs.
+- Review chain-ID transition behavior against the target chain's fork and replay-protection policy.
 - Assess cached EIP-712 domain behavior across chain-ID changes.
 
 See [ABI conformance](./ABI_CONFORMANCE.md) and [research method](./RESEARCH_METHOD.md).
