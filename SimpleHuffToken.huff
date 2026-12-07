@@ -127,11 +127,18 @@
         0x20 0x00 return
 
     do_allowance:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+        0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+    do_allowance:
         0x04 calldataload [ALLOWANCE_SLOT] swap1 HASH_PAIR()
         0x24 calldataload swap1 HASH_PAIR() sload
         0x00 mstore
         0x20 0x00 return
 
+    do_nonces:
+        0x24 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
     do_nonces:
         0x04 calldataload [NONCE_SLOT] swap1 HASH_PAIR() sload
         0x00 mstore
@@ -142,6 +149,9 @@
         0x20 0x00 return
 
     // ───────── transfer(address to, uint256 amount) ─────────
+    do_transfer:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
     do_transfer:
         pop                            // drop selector
         0x04 calldataload              // [to]
@@ -178,6 +188,9 @@
 
     // ───────── approve(address spender, uint256 amount) ─────────
     do_approve:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+    do_approve:
         pop                            // drop selector
         0x04 calldataload              // [spender]
         dup1 iszero approve_fail jumpi
@@ -202,6 +215,10 @@
         REVERT_WITH_REASON(0x417070726f7665206661696c6564000000000000000000000000000000000000)
 
     // ───────── transferFrom(address from, address to, uint256 amount) ─────────
+    do_transferFrom:
+        0x64 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+        0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
     do_transferFrom:
         pop                            // drop selector
         0x04 calldataload              // [from]
@@ -259,6 +276,9 @@
 
     // ───────── mint(address to, uint256 amount) — owner only ─────────
     do_mint:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+    do_mint:
         [OWNER_SLOT] sload caller eq iszero mint_fail jumpi
 
         0x04 calldataload              // [to]
@@ -290,7 +310,7 @@
     // ───────── burn(uint256 amount) ─────────
     do_burn:
         // ABI: burn(uint256) requires a complete 32-byte argument word.
-        calldatasize 0x24 lt shortCalldata jumpi
+        0x24 calldatasize lt shortCalldata jumpi
         0x04 calldataload              // [amount]
 
         // balance[caller] -= amount
@@ -317,6 +337,9 @@
         REVERT_WITH_REASON(0x4275726e206661696c6564000000000000000000000000000000000000000000)
 
     // ───────── burnFrom(address from, uint256 amount) ─────────
+    do_burnFrom:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
     do_burnFrom:
         pop
         0x04 calldataload              // [from]
@@ -368,6 +391,9 @@
 
     // ───────── transferOwnership(address newOwner) ─────────
     do_transferOwnership:
+        0x24 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+    do_transferOwnership:
         [OWNER_SLOT] sload caller eq iszero own_fail jumpi
         0x04 calldataload              // [newOwner]
         dup1 iszero own_fail jumpi
@@ -380,6 +406,10 @@
         REVERT_WITH_REASON(0x4f6e6c79206f776e657200000000000000000000000000000000000000000000)
 
     // ───────── permit(owner,spender,value,deadline,v,r,s) ─────────
+    do_permit:
+        0xe4 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+        0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
     do_permit:
         0x04 calldataload              // [owner]
         dup1 iszero permit_fail jumpi
