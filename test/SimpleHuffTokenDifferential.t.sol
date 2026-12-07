@@ -130,11 +130,21 @@ contract SimpleHuffTokenDifferentialTest is Test {
 
     function test_permitParity() public {
         address permitOwner = vm.addr(PERMIT_PK);
+        bytes memory permitData = _buildPermitCallData(permitOwner);
+        _assertCallAndLogsEqual(permitData);
+
+        assertEq(huff.nonces(permitOwner), referenceToken.nonces(permitOwner), "nonce mismatch");
+        assertEq(
+            huff.allowance(permitOwner, BOB),
+            referenceToken.allowance(permitOwner, BOB),
+            "permit allowance mismatch"
+        );
+    }
+
+    function _buildPermitCallData(address permitOwner) internal returns (bytes memory) {
         uint256 value = 777;
         uint256 deadline = block.timestamp + 1 days;
         uint256 nonce = huff.nonces(permitOwner);
-        assertEq(nonce, referenceToken.nonces(permitOwner));
-
         bytes32 structHash = keccak256(
             abi.encode(
                 keccak256("Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"),
@@ -146,11 +156,10 @@ contract SimpleHuffTokenDifferentialTest is Test {
             )
         );
         bytes32 digest = keccak256(
-            abi.encodePacked("\x19\x01", huff.DOMAIN_SEPARATOR(), structHash)
+            abi.encodePacked("\\x19\\x01", huff.DOMAIN_SEPARATOR(), structHash)
         );
         (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(PERMIT_PK, digest);
-
-        bytes memory permitData = abi.encodeWithSelector(
+        return abi.encodeWithSelector(
             IHuffToken.permit.selector,
             permitOwner,
             BOB,
@@ -160,18 +169,20 @@ contract SimpleHuffTokenDifferentialTest is Test {
             r,
             sigS
         );
+    }
+
+    function _assertCallAndLogsEqual(bytes memory callData) internal {
         vm.recordLogs();
-        (bool huffOk, ) = address(huff).call(permitData);
+        (bool huffOk, bytes memory huffReturn) = address(huff).call(callData);
         Vm.Log[] memory huffLogs = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool referenceTokenOk, ) = address(referenceToken).call(permitData);
-        Vm.Log[] memory referenceTokenLogs = vm.getRecordedLogs();
+        (bool referenceOk, bytes memory referenceReturn) = address(referenceToken).call(callData);
+        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
 
-        assertEq(huffOk, referenceTokenOk, "permit success mismatch");
-        _assertLogsEqual(huffLogs, referenceTokenLogs);
-        assertEq(huff.nonces(permitOwner), referenceToken.nonces(permitOwner), "nonce mismatch");
-        assertEq(huff.allowance(permitOwner, BOB), referenceToken.allowance(permitOwner, BOB), "permit allowance mismatch");
+        assertEq(huffOk, referenceOk, "call success mismatch");
+        assertEq(huffReturn, referenceReturn, "call return data mismatch");
+        _assertLogsEqual(huffLogs, referenceLogs);
     }
 
     function test_transferOwnershipAndOwnerMintParity() public {
