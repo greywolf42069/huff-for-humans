@@ -25,7 +25,7 @@ jobs:
           # get.huff.sh, which intermittently returns an empty reply on CI.
           curl -fsSL -o /tmp/huff.tar.gz \
             https://github.com/huff-language/huff-rs/releases/download/nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418/huff_nightly_linux_amd64.tar.gz
-          sha256sum /tmp/huff.tar.gz
+          echo '5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3  /tmp/huff.tar.gz' | sha256sum --check -
           tar -xzf /tmp/huff.tar.gz -C "$HOME/.huff/bin"
           chmod +x "$HOME/.huff/bin/huffc"
           echo "$HOME/.huff/bin" >> "$GITHUB_PATH"
