@@ -222,6 +222,80 @@ contract SimpleHuffTokenDifferentialTest is Test {
         assertEq(huff.totalSupply(), referenceToken.totalSupply(), "failed spend changed supply");
     }
 
+    function test_revertParity_mintRecipientBalanceOverflow() public {
+        bytes32 recipientSlot = keccak256(abi.encode(BOB, uint256(1)));
+        vm.store(address(huff), recipientSlot, bytes32(type(uint256).max));
+        vm.store(address(referenceToken), recipientSlot, bytes32(type(uint256).max));
+
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 1);
+        _assertCallFailsAndLogsMatch(callData, address(this));
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "failed mint changed supply");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "failed mint changed recipient");
+        assertEq(huff.balanceOf(BOB), type(uint256).max, "recipient fixture was not preserved");
+    }
+
+    function test_revertParity_mintTotalSupplyOverflow() public {
+        vm.store(address(huff), bytes32(uint256(0)), bytes32(type(uint256).max));
+        vm.store(address(referenceToken), bytes32(uint256(0)), bytes32(type(uint256).max));
+
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 1);
+        _assertCallFailsAndLogsMatch(callData, address(this));
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "failed mint changed supply");
+        assertEq(huff.totalSupply(), type(uint256).max, "supply fixture was not preserved");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "failed mint changed recipient");
+    }
+
+    function test_revertParity_transferRecipientBalanceOverflow() public {
+        huff.mint(address(this), 1);
+        referenceToken.mint(address(this), 1);
+        bytes32 recipientSlot = keccak256(abi.encode(BOB, uint256(1)));
+        vm.store(address(huff), recipientSlot, bytes32(type(uint256).max));
+        vm.store(address(referenceToken), recipientSlot, bytes32(type(uint256).max));
+
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.transfer.selector, BOB, 1);
+        _assertCallFailsAndLogsMatch(callData, address(this));
+        assertEq(huff.balanceOf(address(this)), referenceToken.balanceOf(address(this)));
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB));
+        assertEq(huff.totalSupply(), referenceToken.totalSupply());
+        assertEq(huff.balanceOf(address(this)), 1, "sender debit was not rolled back");
+    }
+
+    function test_revertParity_transferFromRecipientOverflow() public {
+        huff.mint(ALICE, 1);
+        referenceToken.mint(ALICE, 1);
+
+        bytes memory approveData = abi.encodeWithSelector(
+            IHuffToken.approve.selector,
+            address(this),
+            1
+        );
+        vm.prank(ALICE);
+        address(huff).call(approveData);
+        vm.prank(ALICE);
+        address(referenceToken).call(approveData);
+
+        bytes32 recipientSlot = keccak256(abi.encode(BOB, uint256(1)));
+        vm.store(address(huff), recipientSlot, bytes32(type(uint256).max));
+        vm.store(address(referenceToken), recipientSlot, bytes32(type(uint256).max));
+
+        bytes memory callData = abi.encodeWithSelector(
+            IHuffToken.transferFrom.selector,
+            ALICE,
+            BOB,
+            1
+        );
+        _assertCallFailsAndLogsMatch(callData, address(this));
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE));
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB));
+        assertEq(
+            huff.allowance(ALICE, address(this)),
+            referenceToken.allowance(ALICE, address(this))
+        );
+        assertEq(huff.balanceOf(ALICE), 1, "source debit was not rolled back");
+        assertEq(huff.allowance(ALICE, address(this)), 1, "allowance decrement was not rolled back");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply());
+    }
+
     function test_permitParity() public {
         address permitOwner = vm.addr(PERMIT_PK);
         bytes memory huffPermitData = _buildPermitCallData(permitOwner, address(huff));
