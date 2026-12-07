@@ -49,6 +49,9 @@ jobs:
       - name: Analyze EVM stack and control flow
         run: make stack-check
 
+      - name: Mutation-test the stack analyzer
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
       - name: Run test suite against committed bytecode
         run: make test
 
