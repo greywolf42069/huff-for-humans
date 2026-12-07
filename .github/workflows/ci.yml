@@ -46,6 +46,9 @@ jobs:
       - name: Verify committed bytecode matches Huff source
         run: make verify-bytecode
 
+      - name: Analyze EVM stack and control flow
+        run: make stack-check
+
       - name: Run test suite against committed bytecode
         run: make test
 
