@@ -6,7 +6,7 @@ Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 Method: manual review of the Huff/EVM logic (stack-effect tracing of every macro and
 branch), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
-the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 103 tests passing at source commit `2ba65c74de9f8f928c623a34d190917eda686790` after ABI, arithmetic, and nested mapping corrections.
+the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 108 tests passing at source commit `3a8d3e6285fc46f93baed0b2702a021a70047008` after ABI, arithmetic, nested mapping, and chain-ID domain corrections.
 
 ---
 
@@ -167,14 +167,20 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 **Regression evidence:** tests independently derive the expected mapping slot with `keccak256(abi.encode(owner, 2))` followed by `keccak256(abi.encode(spender, innerSlot))`, then compare `vm.load` with the expected allowance after both `approve` and `permit`. The corrected source passed the 103-test CI run.
 
+
+### M-4 — Cached EIP-712 domain separator became stale after chain-ID changes (Fixed)
+
+**Impact:** the deployment-time domain separator included the original chain ID. If the chain ID changed after a fork or network transition, permit signatures would continue using the cached old domain, weakening EIP-712 replay separation and diverging from the current execution chain's domain.
+
+**Fix:** cache both the domain separator and its deployment chain ID. `DOMAIN_SEPARATOR()` returns the cache only while `CHAINID` matches; otherwise it reconstructs the domain separator. `permit` always reconstructs the separator using the current `CHAINID`.
+
+**Regression evidence:** tests change Foundry's chain ID, independently derive the expected domain separator, and submit a correctly signed permit for the new chain ID. Both pass in the 108-test CI run.
+
 ## Known limitations (by design — documented, not bugs)
 
-1. **Cached domain separator.** Computed once at deploy. If the chain undergoes a
-   chain-id change (replay-protection fork), the cached separator becomes stale. This
-   remains an explicit design limitation.
-2. **`approve`/`transfer` to the zero address revert.** Intentional guard, slightly
+1. **`approve`/`transfer` to the zero address revert.** Intentional guard, slightly
    stricter than the bare ERC-20 specification.
-3. **No EIP-1271 support.** Permit supports EOA ECDSA signatures through `ecrecover` only.
+2. **No EIP-1271 support.** Permit supports EOA ECDSA signatures through `ecrecover` only.
 
 ---
 
@@ -183,5 +189,5 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 ```bash
 git submodule update --init --recursive
 make verify-bytecode   # asserts bytecode.txt matches the Huff source
-make test              # 103 tests, 0 failures (latest CI baseline)
+make test              # 108 tests, 0 failures (latest CI baseline)
 ```
