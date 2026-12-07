@@ -675,6 +675,56 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(abi.decode(result, (uint256)), 0);
     }
 
+    function _assertTrailingCallAccepted(bytes memory basePayload) internal {
+        bytes memory payload = abi.encodePacked(basePayload, bytes32(uint256(0xBEEF)));
+        (bool oracleOk, ) = address(abiOracle).call(payload);
+        (bool tokenOk, ) = address(token).call(payload);
+        assertTrue(oracleOk, "Solidity ABI decoder rejected trailing calldata");
+        assertEq(tokenOk, oracleOk, "Huff and Solidity ABI decoder disagree on trailing calldata");
+    }
+
+    function test_abi_trailingCalldataAcceptedAcrossAllSelectors() public {
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.totalSupply.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.balanceOf.selector, BOB));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.transfer.selector, BOB, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.approve.selector, BOB, 0));
+        _assertTrailingCallAccepted(
+            abi.encodeWithSelector(IHuffToken.transferFrom.selector, ALICE, BOB, 0)
+        );
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.allowance.selector, ALICE, BOB));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.decimals.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.burn.selector, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.burnFrom.selector, ALICE, 0));
+
+        uint256 deadline = block.timestamp + 1 hours;
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(
+            OWNER_PK,
+            _digest(owner, spender, 0, token.nonces(owner), deadline)
+        );
+        _assertTrailingCallAccepted(
+            abi.encodeWithSelector(
+                IHuffToken.permit.selector,
+                owner,
+                spender,
+                0,
+                deadline,
+                v,
+                r,
+                sigS
+            )
+        );
+
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.name.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.symbol.selector));
+        _assertTrailingCallAccepted(
+            abi.encodeWithSelector(IHuffToken.transferOwnership.selector, ALICE)
+        );
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.owner.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.nonces.selector, owner));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.DOMAIN_SEPARATOR.selector));
+    }
+
     function test_storage_allowanceMatchesSolidityNestedMappingFormula() public {
         address spenderAddress = address(0xB0B);
         uint256 amount = 777;
