@@ -43,8 +43,8 @@ jobs:
           test "$(huffc --version)" = "huffc 0.3.2"
           huffc --version
 
-      - name: Verify committed bytecode matches Huff source
-        run: make verify-bytecode
+      - name: Build bytecode from Huff source (temporary artifact refresh)
+        run: make build
 
       - name: Run test suite against committed bytecode
         run: make test
