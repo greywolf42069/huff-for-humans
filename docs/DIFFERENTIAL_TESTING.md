@@ -38,6 +38,7 @@ This permits direct storage-slot comparison and gives an independent compiler-de
 | `test_permitParity` | Fixed ECDSA key, independently signed digests | Success/revert, Approval log, nonce, allowance |
 | `test_transferOwnershipAndOwnerMintParity` | Ownership handoff and subsequent owner mint | Empty return data, OwnershipTransferred and Transfer logs, owner, supply, recipient balance |
 | `test_boundaryParity_zeroAmountOperations` | Zero-value mint, transfer, approve, transferFrom, burn, burnFrom | Return/log parity; no supply or balance changes |
+| `test_boundaryParity_maxUintExactRecipientCredit` | max-1 transfer into recipient balance 1 | Exact-max supply and recipient credit, finite allowance fully consumed |
 | `test_boundaryParity_maxUintInfiniteAllowance` | Mint and transferFrom max uint256 with infinite allowance | Success bytes/logs/state parity; full debit/credit and max allowance retained |
 | `test_revertParity_unauthorizedMint` | Non-owner mint attempt | Revert parity, no logs, unchanged supply and recipient balance |
 | `test_revertParity_insufficientBalanceRestoresAllowance` | Approved spend exceeds source balance | Revert parity, no logs, unchanged balances/supply, allowance rollback |
