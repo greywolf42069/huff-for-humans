@@ -31,6 +31,7 @@ huffc --version
 forge --version
 make verify-bytecode
 make stack-check
+make stack-check-test
 make test
 ```
 
