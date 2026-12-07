@@ -421,6 +421,7 @@
         dup1 sload                     // [nonce, nonce_slot]
         swap1                          // [nonce_slot, nonce]
         dup2 0x01 add                  // [nonce+1, nonce_slot, nonce]
+        dup3 dup2 lt permit_fail jumpi // reject nonce overflow
         swap1 sstore                   // [nonce] — incremented
 
         // Build struct hash at mem[0x100]
