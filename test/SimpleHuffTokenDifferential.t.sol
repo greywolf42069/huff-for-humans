@@ -182,6 +182,37 @@ contract SimpleHuffTokenDifferentialTest is Test {
         _assertLogsEqual(huffLogs, referenceLogs);
     }
 
+    function test_boundaryParity_zeroAmountOperations() public {
+        bytes memory mintData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 0);
+        _assertCallAndLogsEqual(mintData, mintData);
+
+        bytes memory transferData = abi.encodeWithSelector(IHuffToken.transfer.selector, BOB, 0);
+        _assertCallAndLogsEqual(transferData, transferData);
+
+        bytes memory approveData = abi.encodeWithSelector(IHuffToken.approve.selector, BOB, 0);
+        _assertCallAndLogsEqual(approveData, approveData);
+
+        bytes memory transferFromData = abi.encodeWithSelector(
+            IHuffToken.transferFrom.selector,
+            ALICE,
+            BOB,
+            0
+        );
+        _assertCallAndLogsEqual(transferFromData, transferFromData);
+
+        bytes memory burnData = abi.encodeWithSelector(IHuffToken.burn.selector, 0);
+        _assertCallAndLogsEqual(burnData, burnData);
+
+        bytes memory burnFromData = abi.encodeWithSelector(IHuffToken.burnFrom.selector, ALICE, 0);
+        _assertCallAndLogsEqual(burnFromData, burnFromData);
+
+        assertEq(huff.totalSupply(), 0, "zero operations changed Huff supply");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "zero operations supply mismatch");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "zero operations balance mismatch");
+        assertEq(huff.allowance(address(this), BOB), referenceToken.allowance(address(this), BOB));
+        assertEq(huff.allowance(ALICE, address(this)), referenceToken.allowance(ALICE, address(this)));
+    }
+
     function test_boundaryParity_maxUintInfiniteAllowance() public {
         bytes memory mintData = abi.encodeWithSelector(
             IHuffToken.mint.selector,
