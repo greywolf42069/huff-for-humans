@@ -1,0 +1,61 @@
+# Differential testing
+
+## Purpose
+
+The Huff contract is the implementation under review. Solidity code under `test/` is test-only reference material used to compare observable behavior. It is not imported into the Huff build and is not a production alternative.
+
+Two references serve different purposes:
+
+- `SolidityAbiReference` in `test/Audit.t.sol` exercises Solidity's generated ABI decoder. It is used for malformed and truncated raw-calldata comparisons.
+- `SolidityTokenReference` in `test/SolidityTokenReference.sol` independently implements the token's documented state transitions and EIP-712 permit behavior.
+
+## Storage layout
+
+The Solidity reference deliberately declares state in the same documented slot order:
+
+| Slot | State |
+|---:|---|
+| 0 | total supply |
+| 1 | balances mapping |
+| 2 | nested allowances mapping |
+| 3 | owner |
+| 4 | permit nonces mapping |
+| 5 | cached domain separator |
+| 6 | cached deployment chain ID |
+
+This permits direct storage-slot comparison and gives an independent compiler-derived mapping layout. It does not mean the Huff contract depends on Solidity at runtime.
+
+## Current differential cases
+
+| Test | Inputs | Compared observations |
+|---|---|---|
+| `testFuzz_transferParity` | Fuzzed mint amount, transfer amount, recipient | Success/revert, return bytes, Transfer log topics/data, supply, sender and recipient balances |
+| `testFuzz_transferFromAllowanceParity` | Fuzzed mint, approved, and spent amounts | Approve/transferFrom result, Transfer log, supply, balances, remaining allowance |
+| `testFuzz_burnFromParity` | Fuzzed mint and burn amounts | Success/revert, Transfer log, supply, balance, remaining allowance |
+| `test_permitParity` | Fixed ECDSA key, independently signed digests | Success/revert, Approval log, nonce, allowance |
+| `test_transferOwnershipAndOwnerMintParity` | Ownership handoff and subsequent mint | Owner, supply, recipient balance |
+
+Permit signatures are generated separately for each contract address. This is required: EIP-712 binds the verifying contract into the domain separator, so a signature valid for the Huff deployment must not be reused for the Solidity reference deployment.
+
+The fuzz runner is configured for 256 runs. The exact toolchain and submodule revisions are recorded in [the research method](./RESEARCH_METHOD.md).
+
+## What is not yet proven
+
+- The Solidity reference is independently written but is not a formal specification. A shared misunderstanding of ERC-20 or EIP-2612 semantics can still exist in both implementations.
+- Differential tests currently cover selected high-value flows, not every selector or every revert branch.
+- Trailing-calldata behavior is compared for `balanceOf`, not every selector.
+- Event comparison covers the tested transfer, transferFrom, burnFrom, and permit flows; all event-producing paths still need systematic coverage.
+- Revert data is not required to match byte-for-byte. The primary comparison is success/revert and resulting state.
+- This is regression evidence, not formal verification or an independent third-party audit.
+
+## Reproduction
+
+From a clean checkout:
+
+```sh
+git submodule update --init --recursive
+make verify-bytecode
+make test
+```
+
+Record the commit SHA, compiler versions, EVM target, fuzz-run count, test totals, and runtime bytecode size with any published result.
