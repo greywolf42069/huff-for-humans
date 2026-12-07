@@ -70,7 +70,7 @@ Manual pass completed against the current Huff source. Snapshots below use top-f
 - Every REVERT_WITH_REASON call is terminal. It may leave unrelated words beneath its own operands, but REVERT ends the frame and those words cannot flow into another handler.
 - The two void handlers corrected in this pass (mint and transferOwnership) use STOP rather than returning a stray 32-byte success word. The ownership handler preserves both indexed event arguments until LOG3 consumes them.
 
-This is a manual source-level review, not a machine-checked stack proof. A future static checker should validate stack height, DUP/SWAP reachability, jump destinations, and stack compatibility at every control-flow join directly from compiled bytecode.
+This is a manual source-level review supplemented by the structural bytecode checker in scripts/evm_stack_check.py. The checker resolves the current initcode's runtime segment, validates every opcode against its supported set, follows statically pushed JUMP/JUMPI destinations, checks stack underflow and DUP/SWAP reachability, and requires compatible stack heights at control-flow joins. It normalizes only terminal sinks proven to use locally pushed operands. It does not symbolically execute arithmetic, prove storage semantics, or constitute formal verification; future compiler/runtime opcode changes must be added explicitly and revalidated.
 
 ### Opcode-order checklist
 
@@ -175,6 +175,17 @@ keccak256(0x1901 || domainSeparator || structHash)
 The preimage is assembled in memory beginning at `0x200`; the struct hash is produced from six 32-byte words beginning at `0x100`. The `ecrecover` input is then laid out as four words: digest, v, r, and s. The precompile is invoked using `STATICCALL`, and the recovered address is compared with the signed owner.
 
 The independent test reconstructs the domain separator and struct hash from the canonical EIP-712 type strings rather than importing the contract's constants.
+
+## Reproducing the bytecode stack check
+
+Run the same analysis used by CI:
+
+```sh
+make verify-bytecode
+make stack-check
+```
+
+The checker is deliberately fail-closed for opcodes it does not model. Its current result for the committed artifact is a 2,814-byte runtime with 1,091 reachable instruction offsets and a maximum observed stack depth of 7. These are structural measurements, not a gas or security metric. The analyzer checks stack height and static control flow; it does not prove that arithmetic operands, memory contents, storage keys, or business invariants have the intended values.
 
 ## Verification evidence and limitations
 
