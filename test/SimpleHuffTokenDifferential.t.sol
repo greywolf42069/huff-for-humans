@@ -307,6 +307,79 @@ contract SimpleHuffTokenDifferentialTest is Test {
         );
     }
 
+    function test_revertParity_insufficientTransferAndBurnPaths() public {
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.transfer.selector, BOB, 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.burn.selector, 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.burnFrom.selector, ALICE, 1),
+            address(this)
+        );
+
+        bytes memory approveData = abi.encodeWithSelector(
+            IHuffToken.approve.selector,
+            address(this),
+            1
+        );
+        vm.prank(ALICE);
+        (bool huffApproveOk, ) = address(huff).call(approveData);
+        vm.prank(ALICE);
+        (bool referenceApproveOk, ) = address(referenceToken).call(approveData);
+        assertTrue(huffApproveOk && referenceApproveOk, "fixture approval failed");
+
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.burnFrom.selector, ALICE, 1),
+            address(this)
+        );
+        assertEq(huff.allowance(ALICE, address(this)), 1, "Huff burnFrom failure consumed allowance");
+        assertEq(
+            huff.allowance(ALICE, address(this)),
+            referenceToken.allowance(ALICE, address(this)),
+            "burnFrom failure allowance mismatch"
+        );
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "burnFrom failure changed balance");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "burnFrom failure changed supply");
+    }
+
+    function test_revertParity_permitExpiredAndInvalidSignature() public {
+        address permitOwner = vm.addr(PERMIT_PK);
+        bytes memory expiredPermit = abi.encodeWithSelector(
+            IHuffToken.permit.selector,
+            permitOwner,
+            BOB,
+            1,
+            block.timestamp - 1,
+            uint8(27),
+            bytes32(1),
+            bytes32(1)
+        );
+        _assertCallFailsAndLogsMatch(expiredPermit, address(this));
+
+        bytes memory invalidSignature = abi.encodeWithSelector(
+            IHuffToken.permit.selector,
+            permitOwner,
+            BOB,
+            1,
+            block.timestamp + 1 days,
+            uint8(27),
+            bytes32(1),
+            bytes32(1)
+        );
+        _assertCallFailsAndLogsMatch(invalidSignature, address(this));
+
+        assertEq(huff.nonces(permitOwner), referenceToken.nonces(permitOwner), "failed permit changed nonce");
+        assertEq(
+            huff.allowance(permitOwner, BOB),
+            referenceToken.allowance(permitOwner, BOB),
+            "failed permit changed allowance"
+        );
+    }
+
     function test_revertParity_zeroAddressGuards() public {
         _assertCallFailsAndLogsMatch(
             abi.encodeWithSelector(IHuffToken.approve.selector, address(0), 1),
