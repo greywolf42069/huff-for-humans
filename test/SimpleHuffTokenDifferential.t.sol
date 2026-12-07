@@ -8,7 +8,7 @@ import {SolidityTokenReference} from "./SolidityTokenReference.sol";
 /// @notice Differential tests compare observable behavior, not implementation details.
 contract SimpleHuffTokenDifferentialTest is Test {
     IHuffToken internal huff;
-    SolidityTokenReference internal reference;
+    SolidityTokenReference internal referenceToken;
 
     address internal constant ALICE = address(0xA11CE);
     address internal constant BOB = address(0xB0B);
@@ -23,10 +23,10 @@ contract SimpleHuffTokenDifferentialTest is Test {
         }
         require(deployed != address(0), "Huff deployment failed");
         huff = IHuffToken(deployed);
-        reference = new SolidityTokenReference();
+        referenceToken = new SolidityTokenReference();
 
-        assertEq(huff.owner(), reference.owner(), "owner mismatch at deployment");
-        assertEq(huff.DOMAIN_SEPARATOR(), reference.DOMAIN_SEPARATOR(), "domain mismatch at deployment");
+        assertEq(huff.owner(), referenceToken.owner(), "owner mismatch at deployment");
+        assertEq(huff.DOMAIN_SEPARATOR(), referenceToken.DOMAIN_SEPARATOR(), "domain mismatch at deployment");
     }
 
     function testFuzz_transferParity(
@@ -38,7 +38,7 @@ contract SimpleHuffTokenDifferentialTest is Test {
         vm.assume(amount <= minted);
 
         huff.mint(address(this), minted);
-        reference.mint(address(this), minted);
+        referenceToken.mint(address(this), minted);
 
         bytes memory callData = abi.encodeWithSelector(IHuffToken.transfer.selector, recipient, amount);
         vm.recordLogs();
@@ -46,16 +46,16 @@ contract SimpleHuffTokenDifferentialTest is Test {
         Vm.Log[] memory huffLogs = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool referenceOk, bytes memory referenceReturn) = address(reference).call(callData);
-        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+        (bool referenceTokenOk, bytes memory referenceTokenReturn) = address(referenceToken).call(callData);
+        Vm.Log[] memory referenceTokenLogs = vm.getRecordedLogs();
 
-        assertEq(huffOk, referenceOk, "transfer success mismatch");
-        assertEq(huffReturn, referenceReturn, "transfer return data mismatch");
-        _assertLogsEqual(huffLogs, referenceLogs);
+        assertEq(huffOk, referenceTokenOk, "transfer success mismatch");
+        assertEq(huffReturn, referenceTokenReturn, "transfer return data mismatch");
+        _assertLogsEqual(huffLogs, referenceTokenLogs);
 
-        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
-        assertEq(huff.balanceOf(address(this)), reference.balanceOf(address(this)), "sender balance mismatch");
-        assertEq(huff.balanceOf(recipient), reference.balanceOf(recipient), "recipient balance mismatch");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(address(this)), referenceToken.balanceOf(address(this)), "sender balance mismatch");
+        assertEq(huff.balanceOf(recipient), referenceToken.balanceOf(recipient), "recipient balance mismatch");
     }
 
     function testFuzz_transferFromAllowanceParity(
@@ -67,13 +67,13 @@ contract SimpleHuffTokenDifferentialTest is Test {
         vm.assume(spent <= approved);
 
         huff.mint(ALICE, minted);
-        reference.mint(ALICE, minted);
+        referenceToken.mint(ALICE, minted);
 
         bytes memory approveData = abi.encodeWithSelector(IHuffToken.approve.selector, address(this), approved);
         vm.prank(ALICE);
         (bool huffApproveOk, bytes memory huffApproveReturn) = address(huff).call(approveData);
         vm.prank(ALICE);
-        (bool refApproveOk, bytes memory refApproveReturn) = address(reference).call(approveData);
+        (bool refApproveOk, bytes memory refApproveReturn) = address(referenceToken).call(approveData);
         assertEq(huffApproveOk, refApproveOk, "approve success mismatch");
         assertEq(huffApproveReturn, refApproveReturn, "approve return mismatch");
 
@@ -88,29 +88,29 @@ contract SimpleHuffTokenDifferentialTest is Test {
         Vm.Log[] memory huffLogs = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool referenceOk, bytes memory referenceReturn) = address(reference).call(spendData);
-        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+        (bool referenceTokenOk, bytes memory referenceTokenReturn) = address(referenceToken).call(spendData);
+        Vm.Log[] memory referenceTokenLogs = vm.getRecordedLogs();
 
-        assertEq(huffOk, referenceOk, "transferFrom success mismatch");
-        assertEq(huffReturn, referenceReturn, "transferFrom return mismatch");
-        _assertLogsEqual(huffLogs, referenceLogs);
+        assertEq(huffOk, referenceTokenOk, "transferFrom success mismatch");
+        assertEq(huffReturn, referenceTokenReturn, "transferFrom return mismatch");
+        _assertLogsEqual(huffLogs, referenceTokenLogs);
 
-        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
-        assertEq(huff.balanceOf(ALICE), reference.balanceOf(ALICE), "source balance mismatch");
-        assertEq(huff.balanceOf(BOB), reference.balanceOf(BOB), "recipient balance mismatch");
-        assertEq(huff.allowance(ALICE, address(this)), reference.allowance(ALICE, address(this)), "allowance mismatch");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "source balance mismatch");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "recipient balance mismatch");
+        assertEq(huff.allowance(ALICE, address(this)), referenceToken.allowance(ALICE, address(this)), "allowance mismatch");
     }
 
     function testFuzz_burnFromParity(uint96 minted, uint96 burned) public {
         vm.assume(burned <= minted);
         huff.mint(ALICE, minted);
-        reference.mint(ALICE, minted);
+        referenceToken.mint(ALICE, minted);
 
         bytes memory approveData = abi.encodeWithSelector(IHuffToken.approve.selector, address(this), burned);
         vm.prank(ALICE);
         address(huff).call(approveData);
         vm.prank(ALICE);
-        address(reference).call(approveData);
+        address(referenceToken).call(approveData);
 
         bytes memory burnData = abi.encodeWithSelector(IHuffToken.burnFrom.selector, ALICE, burned);
         vm.recordLogs();
@@ -118,14 +118,14 @@ contract SimpleHuffTokenDifferentialTest is Test {
         Vm.Log[] memory huffLogs = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool referenceOk, ) = address(reference).call(burnData);
-        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+        (bool referenceTokenOk, ) = address(referenceToken).call(burnData);
+        Vm.Log[] memory referenceTokenLogs = vm.getRecordedLogs();
 
-        assertEq(huffOk, referenceOk, "burnFrom success mismatch");
-        _assertLogsEqual(huffLogs, referenceLogs);
-        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
-        assertEq(huff.balanceOf(ALICE), reference.balanceOf(ALICE), "balance mismatch");
-        assertEq(huff.allowance(ALICE, address(this)), reference.allowance(ALICE, address(this)), "allowance mismatch");
+        assertEq(huffOk, referenceTokenOk, "burnFrom success mismatch");
+        _assertLogsEqual(huffLogs, referenceTokenLogs);
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "balance mismatch");
+        assertEq(huff.allowance(ALICE, address(this)), referenceToken.allowance(ALICE, address(this)), "allowance mismatch");
     }
 
     function test_permitParity() public {
@@ -133,7 +133,7 @@ contract SimpleHuffTokenDifferentialTest is Test {
         uint256 value = 777;
         uint256 deadline = block.timestamp + 1 days;
         uint256 nonce = huff.nonces(permitOwner);
-        assertEq(nonce, reference.nonces(permitOwner));
+        assertEq(nonce, referenceToken.nonces(permitOwner));
 
         bytes32 structHash = keccak256(
             abi.encode(
@@ -165,27 +165,27 @@ contract SimpleHuffTokenDifferentialTest is Test {
         Vm.Log[] memory huffLogs = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool referenceOk, ) = address(reference).call(permitData);
-        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+        (bool referenceTokenOk, ) = address(referenceToken).call(permitData);
+        Vm.Log[] memory referenceTokenLogs = vm.getRecordedLogs();
 
-        assertEq(huffOk, referenceOk, "permit success mismatch");
-        _assertLogsEqual(huffLogs, referenceLogs);
-        assertEq(huff.nonces(permitOwner), reference.nonces(permitOwner), "nonce mismatch");
-        assertEq(huff.allowance(permitOwner, BOB), reference.allowance(permitOwner, BOB), "permit allowance mismatch");
+        assertEq(huffOk, referenceTokenOk, "permit success mismatch");
+        _assertLogsEqual(huffLogs, referenceTokenLogs);
+        assertEq(huff.nonces(permitOwner), referenceToken.nonces(permitOwner), "nonce mismatch");
+        assertEq(huff.allowance(permitOwner, BOB), referenceToken.allowance(permitOwner, BOB), "permit allowance mismatch");
     }
 
     function test_transferOwnershipAndOwnerMintParity() public {
         huff.transferOwnership(ALICE);
-        reference.transferOwnership(ALICE);
-        assertEq(huff.owner(), reference.owner(), "new owner mismatch");
+        referenceToken.transferOwnership(ALICE);
+        assertEq(huff.owner(), referenceToken.owner(), "new owner mismatch");
 
         vm.prank(ALICE);
         huff.mint(BOB, 42);
         vm.prank(ALICE);
-        reference.mint(BOB, 42);
+        referenceToken.mint(BOB, 42);
 
-        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
-        assertEq(huff.balanceOf(BOB), reference.balanceOf(BOB), "mint balance mismatch");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "mint balance mismatch");
     }
 
     function _assertLogsEqual(Vm.Log[] memory actual, Vm.Log[] memory expected) internal {
