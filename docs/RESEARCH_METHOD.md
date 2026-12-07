@@ -92,14 +92,14 @@ This is an educational and self-audit repository, not a third-party security cer
 
 ## Latest verified CI snapshot
 
-- Source commit: `e5e054fe9b3e31a422b2c629d895ac7d9714cdfe`
+- Source commit: `abe09cd0c24f97d3bb291154106c6e6703d1da56`
 - Huff compiler: `huffc 0.3.2` from release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418`.
 - Compiler archive SHA-256: `5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3`.
 - Foundry: `1.10.1`, installed through a full-commit-pinned toolchain action.
 - Solidity test compiler: `0.8.28`; EVM target: `cancun`; Foundry fuzz runs: `256`.
 - forge-std submodule gitlink: `81df7a1a97ab719d65013ab6e6369a58835b882c`.
 - GitHub Actions: checkout, Foundry toolchain, and artifact upload are pinned to immutable commit SHAs.
-- Test suites: 4 debug + 36 audit + 68 functional/fuzz = 116 passed, 0 failed, 0 skipped.
+- Test suites: 4 debug + 36 audit + 68 functional/fuzz = 117 passed, 0 failed, 0 skipped.
 - Deployed runtime: 2,787 bytes.
 - Build: CI compiled the Huff source and tested the freshly generated `bytecode.txt` artifact. Independent `vm.load` tests verified canonical Solidity nested mapping slots after `approve` and `permit`; raw ABI boundary tests were differentially checked against a Solidity ABI-decoder oracle; five behavioral differential tests compare transfer, transferFrom, burnFrom, permit, and owner-transfer/mint behavior with a separate Solidity implementation; chain-ID-change tests verify current EIP-712 domain separation.
 
