@@ -233,8 +233,19 @@ contract SimpleHuffTokenDifferentialTest is Test {
         assertEq(huff.owner(), referenceToken.owner(), "new owner mismatch");
 
         bytes memory mintData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 42);
+        vm.recordLogs();
         vm.prank(ALICE);
-        _assertCallAndLogsEqual(mintData, mintData);
+        (bool huffMintOk, bytes memory huffMintReturn) = address(huff).call(mintData);
+        Vm.Log[] memory huffMintLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        vm.prank(ALICE);
+        (bool referenceMintOk, bytes memory referenceMintReturn) = address(referenceToken).call(mintData);
+        Vm.Log[] memory referenceMintLogs = vm.getRecordedLogs();
+
+        assertTrue(huffMintOk && referenceMintOk, "owner mint failed");
+        assertEq(huffMintReturn, referenceMintReturn, "owner mint return data mismatch");
+        _assertLogsEqual(huffMintLogs, referenceMintLogs);
         assertEq(huff.totalSupply(), referenceToken.totalSupply(), "supply mismatch");
         assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "mint balance mismatch");
     }
