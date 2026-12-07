@@ -30,6 +30,7 @@ git submodule update --init --recursive
 huffc --version
 forge --version
 make verify-bytecode
+make stack-check
 make test
 ```
 
@@ -48,6 +49,7 @@ Do not deploy the example to a network with value or assets at risk. It has not 
 |---|---|
 | `SimpleHuffToken.huff` | Huff implementation |
 | `bytecode.txt` | Committed creation bytecode |
+| `scripts/evm_stack_check.py` | Structural runtime stack/control-flow analyzer |
 | `test/SimpleHuffToken.t.sol` | Functional, fuzz, and state-transition tests |
 | `test/SolidityTokenReference.sol` | Independent Solidity behavioral oracle (test-only) |
 | `test/SimpleHuffTokenDifferential.t.sol` | Differential state, return-data, and event tests |
