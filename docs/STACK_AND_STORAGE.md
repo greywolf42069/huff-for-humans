@@ -103,6 +103,22 @@ The source uses explicit comparisons after additions:
 
 The tests exercise mint overflow at `uint256.max` and nonce overflow by writing the nonce mapping slot with Foundry's `vm.store`. Failed calls must revert atomically, preserving the prior state.
 
+
+## Permit nonce stack trace
+
+The permit handler deliberately retains the old nonce after writing the incremented nonce, because the EIP-712 Permit struct must sign the pre-increment nonce.
+
+Top-first snapshots (the selector may remain at the bottom of the dispatcher stack):
+
+1. After deriving the nonce slot: `[nonceSlot, ...]`.
+2. `dup1 sload swap1`: `[nonceSlot, oldNonce, ...]`.
+3. `dup2 0x01 add`: `[newNonce, nonceSlot, oldNonce, ...]`.
+4. `dup3 dup2 lt`: compares `newNonce < oldNonce`; the overflow branch reverts. On the continuing path the stack remains `[newNonce, nonceSlot, oldNonce, ...]`.
+5. `swap1 sstore`: writes `newNonce` to `nonceSlot`, leaving `[oldNonce, ...]`.
+6. The old nonce is written to the Permit struct hash preimage at memory offset `0x180`.
+
+This is an important example of why source comments and stack snapshots must distinguish the nonce persisted to storage from the nonce included in the signed message.
+
 ## Permit memory layout
 
 The permit path constructs the EIP-712 digest using the current `CHAINID`, rebuilding the domain separator rather than trusting the deployment cache. The domain cache at slot `0x05` is paired with the chain ID at slot `0x06`; the public getter reuses it only when the chain ID still matches. The digest is:
