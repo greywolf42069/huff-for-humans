@@ -36,7 +36,7 @@ The ABI pass reproduced and fixed truncated `burn(uint256)` acceptance and non-c
 
 ## Verification record
 
-CI verified 110 tests passing at source commit `95243dc7a0b2ae8a83c172684532c726a11b90af`, with a 2,787-byte runtime, `huffc 0.3.2`, and Foundry `1.10.1`. The latest branch CI verified that the committed `bytecode.txt` matches the source and tested that committed artifact.
+CI verified 111 tests passing at source commit `9c799443c358a2fbbd33456454506c628a6a143d`, with a 2,787-byte runtime, `huffc 0.3.2`, and Foundry `1.10.1`. The latest branch CI verified that the committed `bytecode.txt` matches the source and tested that committed artifact.
 
 ## Open questions
 
