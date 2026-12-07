@@ -42,7 +42,7 @@ CI verified 116 tests passing at source commit `e5e054fe9b3e31a422b2c629d895ac7d
 
 - Complete a separate opcode-level stack-effect and control-flow audit for every macro.
 - Expand Solidity differential testing from ABI decoding to state transitions, return data, and emitted logs.
-- Validate chain-ID transitions against real fork scenarios and the target chain's replay-protection policy.
+- Validate chain-ID transitions against real fork scenarios and the target chain's replay-protection policy. EIP-712 cannot distinguish forks that retain the same chain ID and contract address.
 - Add reproducible gas benchmarks before making efficiency claims.
 
 ## Change policy
