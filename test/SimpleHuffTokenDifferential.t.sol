@@ -166,6 +166,62 @@ contract SimpleHuffTokenDifferentialTest is Test {
         assertEq(huff.allowance(ALICE, address(this)), referenceToken.allowance(ALICE, address(this)), "allowance mismatch");
     }
 
+    function _assertCallFailsAndLogsMatch(bytes memory callData, address callerAddress) internal {
+        vm.recordLogs();
+        vm.prank(callerAddress);
+        (bool huffOk, ) = address(huff).call(callData);
+        Vm.Log[] memory huffLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        vm.prank(callerAddress);
+        (bool referenceOk, ) = address(referenceToken).call(callData);
+        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+
+        assertFalse(huffOk, "Huff call unexpectedly succeeded");
+        assertEq(huffOk, referenceOk, "revert behavior mismatch");
+        _assertLogsEqual(huffLogs, referenceLogs);
+    }
+
+    function test_revertParity_unauthorizedMint() public {
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 1);
+        _assertCallFailsAndLogsMatch(callData, ALICE);
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "failed mint changed supply");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "failed mint changed balance");
+    }
+
+    function test_revertParity_insufficientBalanceRestoresAllowance() public {
+        huff.mint(ALICE, 1);
+        referenceToken.mint(ALICE, 1);
+
+        bytes memory approveData = abi.encodeWithSelector(
+            IHuffToken.approve.selector,
+            address(this),
+            2
+        );
+        vm.prank(ALICE);
+        address(huff).call(approveData);
+        vm.prank(ALICE);
+        address(referenceToken).call(approveData);
+
+        bytes memory spendData = abi.encodeWithSelector(
+            IHuffToken.transferFrom.selector,
+            ALICE,
+            BOB,
+            2
+        );
+        _assertCallFailsAndLogsMatch(spendData, address(this));
+
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "failed spend changed balance");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "failed spend credited recipient");
+        assertEq(
+            huff.allowance(ALICE, address(this)),
+            referenceToken.allowance(ALICE, address(this)),
+            "failed spend did not roll back allowance"
+        );
+        assertEq(huff.allowance(ALICE, address(this)), 2, "allowance was consumed on revert");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "failed spend changed supply");
+    }
+
     function test_permitParity() public {
         address permitOwner = vm.addr(PERMIT_PK);
         bytes memory huffPermitData = _buildPermitCallData(permitOwner, address(huff));
