@@ -510,7 +510,7 @@ contract SimpleHuffTokenAuditTest is Test {
         assembly {
             mstore(add(add(payload, 0x20), argumentOffset), shl(160, 1))
         }
-        (bool referenceOk, ) = address(reference).call(payload);
+        (bool referenceOk, ) = address(abiOracle).call(payload);
         assertFalse(referenceOk, "Solidity ABI decoder accepted malformed address");
         (ok, ) = address(token).call(payload);
         assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
@@ -653,7 +653,7 @@ contract SimpleHuffTokenAuditTest is Test {
 
         for (uint256 i; i < selectors.length; ++i) {
             bytes memory payload = _calldataWithSelector(selectors[i], lengths[i] - 1);
-            (bool referenceOk, ) = address(reference).call(payload);
+            (bool referenceOk, ) = address(abiOracle).call(payload);
             (bool ok, ) = address(token).call(payload);
             assertFalse(referenceOk, "Solidity ABI decoder accepted one-byte-short payload");
             assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
@@ -665,7 +665,7 @@ contract SimpleHuffTokenAuditTest is Test {
             abi.encodeWithSelector(IHuffToken.balanceOf.selector, address(0)),
             bytes32(uint256(0xBEEF))
         );
-        (bool referenceOk, bytes memory referenceResult) = address(reference).staticcall(payload);
+        (bool referenceOk, bytes memory referenceResult) = address(abiOracle).staticcall(payload);
         (bool ok, bytes memory result) = address(token).staticcall(payload);
         assertTrue(referenceOk, "Solidity reference should accept trailing calldata");
         assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree on trailing calldata");
