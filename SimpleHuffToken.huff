@@ -111,7 +111,13 @@
         0x60 0x00 return
 
     do_balanceOf:
-        0x04 calldataload [BALANCE_SLOT]
+        // ABI: one complete 32-byte address word must follow the selector.
+        calldatasize 0x24 lt shortCalldata jumpi
+        0x04 calldataload
+        // ABI address values occupy the low 160 bits; reject dirty upper bits.
+        dup1 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and
+        iszero shortCalldata jumpi
+        [BALANCE_SLOT]
         swap1 HASH_PAIR() sload
         0x00 mstore
         0x20 0x00 return
@@ -283,6 +289,8 @@
 
     // ───────── burn(uint256 amount) ─────────
     do_burn:
+        // ABI: burn(uint256) requires a complete 32-byte argument word.
+        calldatasize 0x24 lt shortCalldata jumpi
         0x04 calldataload              // [amount]
 
         // balance[caller] -= amount
