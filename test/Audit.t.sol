@@ -38,8 +38,32 @@ interface IHuffToken {
     function DOMAIN_SEPARATOR() external view returns (bytes32);
 }
 
+
+/// @notice Minimal Solidity contract used only as an ABI-decoder oracle.
+/// It intentionally does not model token state or business logic.
+contract SolidityAbiReference {
+    function name() external pure returns (string memory) { return "HuffToken"; }
+    function symbol() external pure returns (string memory) { return "HUFF"; }
+    function decimals() external pure returns (uint8) { return 18; }
+    function totalSupply() external pure returns (uint256) { return 0; }
+    function balanceOf(address) external pure returns (uint256) { return 0; }
+    function allowance(address, address) external pure returns (uint256) { return 0; }
+    function transfer(address, uint256) external pure returns (bool) { return true; }
+    function approve(address, uint256) external pure returns (bool) { return true; }
+    function transferFrom(address, address, uint256) external pure returns (bool) { return true; }
+    function mint(address, uint256) external pure {}
+    function burn(uint256) external pure {}
+    function burnFrom(address, uint256) external pure {}
+    function permit(address, address, uint256, uint256, uint8, bytes32, bytes32) external pure {}
+    function transferOwnership(address) external pure {}
+    function owner() external pure returns (address) { return address(1); }
+    function nonces(address) external pure returns (uint256) { return 0; }
+    function DOMAIN_SEPARATOR() external pure returns (bytes32) { return bytes32(0); }
+}
+
 contract SimpleHuffTokenAuditTest is Test {
     IHuffToken token;
+    SolidityAbiReference reference;
     address deployer;
 
     uint256 constant OWNER_PK = 0xA11CE;
@@ -65,6 +89,7 @@ contract SimpleHuffTokenAuditTest is Test {
         }
         require(deployed != address(0), "Deployment failed");
         token = IHuffToken(deployed);
+        reference = new SolidityAbiReference();
         owner = vm.addr(OWNER_PK);
     }
 
@@ -469,8 +494,11 @@ contract SimpleHuffTokenAuditTest is Test {
         selectors[10] = IHuffToken.nonces.selector;
 
         for (uint256 i; i < selectors.length; ++i) {
-            (bool ok, ) = address(token).call(abi.encodePacked(selectors[i]));
-            assertFalse(ok, "selector-only call with arguments must revert");
+            bytes memory payload = abi.encodePacked(selectors[i]);
+            (bool referenceOk, ) = address(reference).call(payload);
+            (bool ok, ) = address(token).call(payload);
+            assertFalse(referenceOk, "Solidity ABI decoder accepted missing arguments");
+            assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
         }
     }
 
@@ -482,7 +510,10 @@ contract SimpleHuffTokenAuditTest is Test {
         assembly {
             mstore(add(add(payload, 0x20), argumentOffset), shl(160, 1))
         }
+        (bool referenceOk, ) = address(reference).call(payload);
+        assertFalse(referenceOk, "Solidity ABI decoder accepted malformed address");
         (ok, ) = address(token).call(payload);
+        assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
     }
 
     function test_abi_nonCanonicalAddress_rejectedAcrossSelectors() public {
@@ -622,8 +653,10 @@ contract SimpleHuffTokenAuditTest is Test {
 
         for (uint256 i; i < selectors.length; ++i) {
             bytes memory payload = _calldataWithSelector(selectors[i], lengths[i] - 1);
+            (bool referenceOk, ) = address(reference).call(payload);
             (bool ok, ) = address(token).call(payload);
-            assertFalse(ok, "one-byte-short ABI payload must revert");
+            assertFalse(referenceOk, "Solidity ABI decoder accepted one-byte-short payload");
+            assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
         }
     }
 
@@ -632,8 +665,11 @@ contract SimpleHuffTokenAuditTest is Test {
             abi.encodeWithSelector(IHuffToken.balanceOf.selector, address(0)),
             bytes32(uint256(0xBEEF))
         );
+        (bool referenceOk, bytes memory referenceResult) = address(reference).staticcall(payload);
         (bool ok, bytes memory result) = address(token).staticcall(payload);
-        assertTrue(ok, "trailing calldata should be ignored like Solidity ABI decoding");
+        assertTrue(referenceOk, "Solidity reference should accept trailing calldata");
+        assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree on trailing calldata");
+        assertEq(result, referenceResult, "return data differs from ABI reference");
         assertEq(abi.decode(result, (uint256)), 0);
     }
 
