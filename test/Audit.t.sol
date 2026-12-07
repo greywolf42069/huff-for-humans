@@ -684,18 +684,20 @@ contract SimpleHuffTokenAuditTest is Test {
     }
 
     function test_abi_trailingCalldataAcceptedAcrossAllSelectors() public {
+        address alice = address(0xA11CE);
+        address bob = address(0xB0B);
         _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.totalSupply.selector));
-        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.balanceOf.selector, BOB));
-        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.transfer.selector, BOB, 0));
-        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.approve.selector, BOB, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.balanceOf.selector, bob));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.transfer.selector, bob, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.approve.selector, bob, 0));
         _assertTrailingCallAccepted(
-            abi.encodeWithSelector(IHuffToken.transferFrom.selector, ALICE, BOB, 0)
+            abi.encodeWithSelector(IHuffToken.transferFrom.selector, alice, bob, 0)
         );
-        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.allowance.selector, ALICE, BOB));
-        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.allowance.selector, alice, bob));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.mint.selector, bob, 0));
         _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.decimals.selector));
         _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.burn.selector, 0));
-        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.burnFrom.selector, ALICE, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.burnFrom.selector, alice, 0));
 
         uint256 deadline = block.timestamp + 1 hours;
         (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(
@@ -718,7 +720,7 @@ contract SimpleHuffTokenAuditTest is Test {
         _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.name.selector));
         _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.symbol.selector));
         _assertTrailingCallAccepted(
-            abi.encodeWithSelector(IHuffToken.transferOwnership.selector, ALICE)
+            abi.encodeWithSelector(IHuffToken.transferOwnership.selector, alice)
         );
         _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.owner.selector));
         _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.nonces.selector, owner));
