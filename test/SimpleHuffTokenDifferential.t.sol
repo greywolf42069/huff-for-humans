@@ -26,7 +26,16 @@ contract SimpleHuffTokenDifferentialTest is Test {
         referenceToken = new SolidityTokenReference();
 
         assertEq(huff.owner(), referenceToken.owner(), "owner mismatch at deployment");
-        assertEq(huff.DOMAIN_SEPARATOR(), referenceToken.DOMAIN_SEPARATOR(), "domain mismatch at deployment");
+        assertEq(
+            huff.DOMAIN_SEPARATOR(),
+            _domainSeparator(address(huff), block.chainid),
+            "Huff domain mismatch"
+        );
+        assertEq(
+            referenceToken.DOMAIN_SEPARATOR(),
+            _domainSeparator(address(referenceToken), block.chainid),
+            "Solidity reference domain mismatch"
+        );
     }
 
     function testFuzz_transferParity(
@@ -130,8 +139,9 @@ contract SimpleHuffTokenDifferentialTest is Test {
 
     function test_permitParity() public {
         address permitOwner = vm.addr(PERMIT_PK);
-        bytes memory permitData = _buildPermitCallData(permitOwner);
-        _assertCallAndLogsEqual(permitData);
+        bytes memory huffPermitData = _buildPermitCallData(permitOwner, address(huff));
+        bytes memory referencePermitData = _buildPermitCallData(permitOwner, address(referenceToken));
+        _assertCallAndLogsEqual(huffPermitData, referencePermitData);
 
         assertEq(huff.nonces(permitOwner), referenceToken.nonces(permitOwner), "nonce mismatch");
         assertEq(
@@ -141,7 +151,7 @@ contract SimpleHuffTokenDifferentialTest is Test {
         );
     }
 
-    function _buildPermitCallData(address permitOwner) internal returns (bytes memory) {
+    function _buildPermitCallData(address permitOwner, address verifyingContract) internal returns (bytes memory) {
         uint256 value = 777;
         uint256 deadline = block.timestamp + 1 days;
         uint256 nonce = huff.nonces(permitOwner);
@@ -156,7 +166,7 @@ contract SimpleHuffTokenDifferentialTest is Test {
             )
         );
         bytes32 digest = keccak256(
-            abi.encodePacked("\x19\x01", huff.DOMAIN_SEPARATOR(), structHash)
+            abi.encodePacked("\x19\x01", _domainSeparator(verifyingContract, block.chainid), structHash)
         );
         (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(PERMIT_PK, digest);
         return abi.encodeWithSelector(
@@ -171,13 +181,13 @@ contract SimpleHuffTokenDifferentialTest is Test {
         );
     }
 
-    function _assertCallAndLogsEqual(bytes memory callData) internal {
+    function _assertCallAndLogsEqual(bytes memory huffCallData, bytes memory referenceCallData) internal {
         vm.recordLogs();
-        (bool huffOk, bytes memory huffReturn) = address(huff).call(callData);
+        (bool huffOk, bytes memory huffReturn) = address(huff).call(huffCallData);
         Vm.Log[] memory huffLogs = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool referenceOk, bytes memory referenceReturn) = address(referenceToken).call(callData);
+        (bool referenceOk, bytes memory referenceReturn) = address(referenceToken).call(referenceCallData);
         Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
 
         assertEq(huffOk, referenceOk, "call success mismatch");
@@ -197,6 +207,21 @@ contract SimpleHuffTokenDifferentialTest is Test {
 
         assertEq(huff.totalSupply(), referenceToken.totalSupply(), "supply mismatch");
         assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "mint balance mismatch");
+    }
+
+
+    function _domainSeparator(address verifyingContract, uint256 chainId) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                chainId,
+                verifyingContract
+            )
+        );
     }
 
     function _assertLogsEqual(Vm.Log[] memory actual, Vm.Log[] memory expected) internal {
