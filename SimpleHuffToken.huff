@@ -457,7 +457,7 @@
 
         // Build digest at mem[0x200]: "\x19\x01" || domainSep || structHash
         0x1901 0xf0 shl 0x200 mstore
-        chainid [DOMAIN_CHAIN_ID_SLOT] sload eq permit_domain_cached jumpi
+        dup1 chainid [DOMAIN_CHAIN_ID_SLOT] sload eq permit_domain_cached jumpi
         BUILD_DOMAIN_SEPARATOR() 0x202 mstore
         permit_domain_ready jump
     permit_domain_cached:
