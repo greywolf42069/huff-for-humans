@@ -375,4 +375,31 @@ contract SimpleHuffTokenAuditTest is Test {
         (bool ok, ) = address(token).call(abi.encodeWithSelector(bytes4(0x12345678)));
         assertFalse(ok);
     }
+
+    // ── raw ABI validation probes (expected to fail until handlers validate) ──
+    // CALLDATALOAD zero-fills bytes beyond calldatasize. A selector-only
+    // balanceOf call must not be silently interpreted as balanceOf(address(0)).
+    function test_abi_truncatedBalanceOf_reverts() public {
+        (bool ok, ) = address(token).call(abi.encodeWithSelector(IHuffToken.balanceOf.selector));
+        assertFalse(ok, "truncated balanceOf calldata must revert");
+    }
+
+    // Solidity's ABI decoder rejects address words whose upper 96 bits are
+    // nonzero. A raw CALLDATALOAD does not perform that check by itself.
+    function test_abi_nonCanonicalAddress_balanceOf_reverts() public {
+        bytes memory malformed = abi.encodePacked(
+            IHuffToken.balanceOf.selector,
+            bytes32(uint256(1) << 160)
+        );
+        (bool ok, ) = address(token).call(malformed);
+        assertFalse(ok, "non-canonical address word must revert");
+    }
+
+    // burn(uint256) with no argument currently reads an implicit zero. The
+    // ABI requires the full 32-byte argument word to be present.
+    function test_abi_truncatedBurn_reverts() public {
+        (bool ok, ) = address(token).call(abi.encodeWithSelector(IHuffToken.burn.selector));
+        assertFalse(ok, "truncated burn calldata must revert");
+    }
+
 }
