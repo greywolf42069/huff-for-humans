@@ -24,7 +24,7 @@ jobs:
           # Pull the compiler binary straight from the GitHub release rather than
           # get.huff.sh, which intermittently returns an empty reply on CI.
           curl -fsSL -o /tmp/huff.tar.gz \
-            https://github.com/huff-language/huff-rs/releases/download/nightly/huff_nightly_linux_amd64.tar.gz
+            https://github.com/huff-language/huff-rs/releases/download/nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418/huff_nightly_linux_amd64.tar.gz
           tar -xzf /tmp/huff.tar.gz -C "$HOME/.huff/bin"
           chmod +x "$HOME/.huff/bin/huffc"
           echo "$HOME/.huff/bin" >> "$GITHUB_PATH"
@@ -34,10 +34,10 @@ jobs:
           forge --version
           huffc --version
 
-      - name: Compile Huff and refresh test bytecode
-        run: make build
+      - name: Verify committed bytecode matches Huff source
+        run: make verify-bytecode
 
-      - name: Run test suite against freshly compiled bytecode
+      - name: Run test suite against committed bytecode
         run: make test
 
       - name: Preserve compiler output for artifact review
