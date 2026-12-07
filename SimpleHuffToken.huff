@@ -131,7 +131,7 @@
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x04 calldataload [ALLOWANCE_SLOT] swap1 HASH_PAIR()
-        0x24 calldataload swap1 HASH_PAIR() sload
+        0x24 calldataload HASH_PAIR() sload
         0x00 mstore
         0x20 0x00 return
 
@@ -195,7 +195,7 @@
 
         // slot = hash(spender, hash(caller, ALLOWANCE_SLOT))
         caller [ALLOWANCE_SLOT] swap1 HASH_PAIR()   // [inner, amount, spender]
-        dup3 swap1 HASH_PAIR()         // [slot, amount, spender]
+        dup3 HASH_PAIR()               // [slot, amount, spender]
         dup2 swap1 sstore              // [amount, spender] — stored
 
         // event Approval(caller, spender, amount)
@@ -225,7 +225,7 @@
 
         // allowance slot = hash(caller, hash(from, ALLOWANCE_SLOT))
         dup3 [ALLOWANCE_SLOT] swap1 HASH_PAIR()  // [inner, amount, to, from]
-        caller swap1 HASH_PAIR()       // [allowance_slot, amount, to, from]
+        caller HASH_PAIR()             // [allowance_slot, amount, to, from]
         dup1 sload                     // [allowance, slot, amount, to, from]
 
         // infinite check
@@ -345,7 +345,7 @@
 
         // allowance check
         dup2 [ALLOWANCE_SLOT] swap1 HASH_PAIR()  // [inner, amount, from]
-        caller swap1 HASH_PAIR()       // [allowance_slot, amount, from]
+        caller HASH_PAIR()             // [allowance_slot, amount, from]
         dup1 sload                     // [allowance, slot, amount, from]
 
         dup3 dup2 lt bf_fail jumpi     // revert if allowance < amount
@@ -456,7 +456,7 @@
 
         // set allowance[owner][spender] = value
         0x04 calldataload [ALLOWANCE_SLOT] swap1 HASH_PAIR()
-        0x24 calldataload swap1 HASH_PAIR()
+        0x24 calldataload HASH_PAIR()
         0x44 calldataload swap1 sstore
 
         // event Approval(owner, spender, value)
