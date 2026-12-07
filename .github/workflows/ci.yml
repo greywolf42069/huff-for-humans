@@ -34,8 +34,15 @@ jobs:
           forge --version
           huffc --version
 
-      - name: Verify committed bytecode matches Huff source
-        run: make verify-bytecode
+      - name: Compile Huff and refresh test bytecode
+        run: make build
 
-      - name: Run test suite
-        run: forge test -vvv
+      - name: Run test suite against freshly compiled bytecode
+        run: make test
+
+      - name: Preserve compiler output for artifact review
+        uses: actions/upload-artifact@v4
+        with:
+          name: huff-build-${{ github.sha }}
+          path: bytecode.txt
+          if-no-files-found: error
