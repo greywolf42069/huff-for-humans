@@ -14,7 +14,7 @@ The repository currently contains one worked contract, `SimpleHuffToken.huff`: a
 
 ## Repository status
 
-The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The CI-verified baseline at commit `fd3685a179740e4166ce1bb2cead14a9bc0d6215` is **109 Foundry tests passing**, with a **2,787-byte deployed runtime**. The run used `huffc 0.3.2` and Foundry `1.10.1`; the workflow verified the committed creation bytecode against the source, then ran the suite against that committed artifact. The expanded suite independently verifies Solidity-compatible nested mapping slots for `approve` and `permit`, and differentially checks malformed/truncated raw calldata against a minimal Solidity ABI decoder. This is a measured CI result, not a third-party audit or formal proof.
+The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The CI-verified baseline at commit `95243dc7a0b2ae8a83c172684532c726a11b90af` is **110 Foundry tests passing**, with a **2,787-byte deployed runtime**. The run used `huffc 0.3.2` and Foundry `1.10.1`; the workflow verified the committed creation bytecode against the source, then ran the suite against that committed artifact. The expanded suite independently verifies Solidity-compatible nested mapping slots for `approve` and `permit`, and differentially checks malformed/truncated raw calldata against a minimal Solidity ABI decoder. This is a measured CI result, not a third-party audit or formal proof.
 
 All static-argument handlers now enforce minimum calldata lengths, and all address arguments are checked for zero upper 96 bits. Regression tests cover selector-only calls and malformed address words across the dispatched interface. Mint, recipient-credit, and permit-nonce additions also reject uint256 overflow. See [ABI conformance](./docs/ABI_CONFORMANCE.md) and [audit history](./AUDIT.md) for scope and remaining work.
 
@@ -89,7 +89,7 @@ Each future contract should have its own engineering journal: design motivation,
 
 ## Toolchain and reproducibility caveat
 
-CI pins the Huff compiler to the commit-addressed release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418` and verifies `huffc 0.3.2` before building. CI additionally verifies the downloaded compiler archive against SHA-256 `5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3` before extraction. Foundry 1.10.1 is installed through a commit-pinned toolchain action. Checkout and artifact-upload actions are also pinned to full commit SHAs.
+CI pins the Huff compiler to the commit-addressed release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418` and verifies `huffc 0.3.2` before building. CI additionally verifies the downloaded compiler archive against SHA-256 `5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3` before extraction. Foundry 1.10.1 is installed through a commit-pinned toolchain action. The test harness uses solc 0.8.28, Cancun EVM semantics, and 256 configured fuzz runs. The forge-std submodule is pinned by gitlink to 81df7a1a97ab719d65013ab6e6369a58835b882c. Checkout and artifact-upload actions are also pinned to full commit SHAs.
 
 ## License
 
