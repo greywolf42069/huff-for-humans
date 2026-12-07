@@ -38,6 +38,35 @@ contract SimpleHuffTokenDifferentialTest is Test {
         );
     }
 
+    function testFuzz_approveParity(uint96 amount) public {
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.approve.selector, BOB, amount);
+        _assertCallAndLogsEqual(callData, callData);
+        assertEq(huff.allowance(address(this), BOB), referenceToken.allowance(address(this), BOB));
+    }
+
+    function testFuzz_mintParity(uint96 amount, address recipient) public {
+        vm.assume(recipient != address(0));
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.mint.selector, recipient, amount);
+        _assertCallAndLogsEqual(callData, callData);
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "mint supply mismatch");
+        assertEq(huff.balanceOf(recipient), referenceToken.balanceOf(recipient), "mint balance mismatch");
+    }
+
+    function testFuzz_burnParity(uint96 minted, uint96 burned) public {
+        vm.assume(burned <= minted);
+        huff.mint(address(this), minted);
+        referenceToken.mint(address(this), minted);
+
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.burn.selector, burned);
+        _assertCallAndLogsEqual(callData, callData);
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "burn supply mismatch");
+        assertEq(
+            huff.balanceOf(address(this)),
+            referenceToken.balanceOf(address(this)),
+            "burn balance mismatch"
+        );
+    }
+
     function testFuzz_transferParity(
         uint96 minted,
         uint96 amount,
@@ -196,15 +225,16 @@ contract SimpleHuffTokenDifferentialTest is Test {
     }
 
     function test_transferOwnershipAndOwnerMintParity() public {
-        huff.transferOwnership(ALICE);
-        referenceToken.transferOwnership(ALICE);
+        bytes memory transferOwnerData = abi.encodeWithSelector(
+            IHuffToken.transferOwnership.selector,
+            ALICE
+        );
+        _assertCallAndLogsEqual(transferOwnerData, transferOwnerData);
         assertEq(huff.owner(), referenceToken.owner(), "new owner mismatch");
 
+        bytes memory mintData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 42);
         vm.prank(ALICE);
-        huff.mint(BOB, 42);
-        vm.prank(ALICE);
-        referenceToken.mint(BOB, 42);
-
+        _assertCallAndLogsEqual(mintData, mintData);
         assertEq(huff.totalSupply(), referenceToken.totalSupply(), "supply mismatch");
         assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "mint balance mismatch");
     }
