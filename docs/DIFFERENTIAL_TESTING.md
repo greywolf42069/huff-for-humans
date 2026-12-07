@@ -49,6 +49,7 @@ This permits direct storage-slot comparison and gives an independent compiler-de
 | `test_revertParity_permitNonceOverflow` | Permit nonce is max uint256 | Revert parity, no logs, nonce remains max for both contracts |
 | `test_revertParity_zeroAddressGuards` | Zero owner/spender/recipient/source across guarded methods | Revert parity, no logs, supply/owner/balances unchanged |
 | `test_revertParity_insufficientTransferAndBurnPaths` | Empty-balance transfer/burn; burnFrom allowance and balance failures | Revert parity, no logs, allowance decrement rolled back |
+| `test_revertParity_insufficientTransferFromAllowanceAndUnauthorizedOwnership` | transferFrom with zero allowance; non-owner ownership handoff | Revert parity, no logs, balances, allowance, owner, and supply unchanged |
 | `test_revertParity_permitExpiredAndInvalidSignature` | Expired permit and invalid ECDSA signature | Revert parity, no logs, nonce and allowance unchanged |
 
 Permit signatures are generated separately for each contract address. This is required: EIP-712 binds the verifying contract into the domain separator, so a signature valid for the Huff deployment must not be reused for the Solidity reference deployment.
@@ -58,7 +59,7 @@ The fuzz runner is configured for 256 runs. The exact toolchain and submodule re
 ## What is not yet proven
 
 - The Solidity reference is independently written but is not a formal specification. A shared misunderstanding of ERC-20 or EIP-2612 semantics can still exist in both implementations.
-- Differential tests cover every state-changing function's successful path plus ten representative failure-path groups. They do not yet compare every revert branch or every malformed calldata variant.
+- Differential tests cover every state-changing function's successful path plus eleven representative failure-path groups. They do not yet compare every revert branch or every malformed calldata variant.
 - The ABI-decoder suite checks a trailing 32-byte word on all 17 selectors; it compares acceptance, not stateful return bytes, against the decoder oracle.
 - Successful-path event comparison now covers every event-producing function: Transfer, Approval, and OwnershipTransferred.
 - Revert data is not required to match byte-for-byte. The primary comparison is success/revert and resulting state.
