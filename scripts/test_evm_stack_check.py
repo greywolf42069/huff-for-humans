@@ -21,6 +21,14 @@ class StackCheckerTests(unittest.TestCase):
         with self.assertRaisesRegex(AuditError, "stack underflow"):
             analyze(bytes((0x50, 0x00)))  # POP; STOP
 
+    def test_rejects_dup_underflow(self):
+        with self.assertRaisesRegex(AuditError, "DUP1 underflow"):
+            analyze(bytes((0x80, 0x00)))  # DUP1; STOP
+
+    def test_rejects_swap_underflow(self):
+        with self.assertRaisesRegex(AuditError, "SWAP1 underflow"):
+            analyze(bytes((0x90, 0x00)))  # SWAP1; STOP
+
     def test_rejects_non_jumpdest_target(self):
         with self.assertRaisesRegex(AuditError, "non-JUMPDEST"):
             analyze(bytes((0x60, 0x01, 0x56, 0x00)))  # PUSH1 1; JUMP; STOP
