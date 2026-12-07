@@ -547,4 +547,47 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(token.nonces(owner), type(uint256).max, "nonce wrapped after failure");
     }
 
+    function _calldataWithSelector(bytes4 selector, uint256 length)
+        internal
+        pure
+        returns (bytes memory payload)
+    {
+        payload = new bytes(length);
+        assembly {
+            mstore(add(payload, 0x20), shl(224, selector))
+        }
+    }
+
+    function test_abi_oneByteShort_rejectedAcrossStaticSelectors() public {
+        bytes4[] memory selectors = new bytes4[](11);
+        uint256[] memory lengths = new uint256[](11);
+        selectors[0] = IHuffToken.balanceOf.selector; lengths[0] = 36;
+        selectors[1] = IHuffToken.transfer.selector; lengths[1] = 68;
+        selectors[2] = IHuffToken.approve.selector; lengths[2] = 68;
+        selectors[3] = IHuffToken.transferFrom.selector; lengths[3] = 100;
+        selectors[4] = IHuffToken.allowance.selector; lengths[4] = 68;
+        selectors[5] = IHuffToken.mint.selector; lengths[5] = 68;
+        selectors[6] = IHuffToken.burn.selector; lengths[6] = 36;
+        selectors[7] = IHuffToken.burnFrom.selector; lengths[7] = 68;
+        selectors[8] = IHuffToken.permit.selector; lengths[8] = 228;
+        selectors[9] = IHuffToken.transferOwnership.selector; lengths[9] = 36;
+        selectors[10] = IHuffToken.nonces.selector; lengths[10] = 36;
+
+        for (uint256 i; i < selectors.length; ++i) {
+            bytes memory payload = _calldataWithSelector(selectors[i], lengths[i] - 1);
+            (bool ok, ) = address(token).call(payload);
+            assertFalse(ok, "one-byte-short ABI payload must revert");
+        }
+    }
+
+    function test_abi_trailingWord_isAcceptedForStaticCall() public view {
+        bytes memory payload = abi.encodePacked(
+            abi.encodeWithSelector(IHuffToken.balanceOf.selector, address(0)),
+            bytes32(uint256(0xBEEF))
+        );
+        (bool ok, bytes memory result) = address(token).staticcall(payload);
+        assertTrue(ok, "trailing calldata should be ignored like Solidity ABI decoding");
+        assertEq(abi.decode(result, (uint256)), 0);
+    }
+
 }
