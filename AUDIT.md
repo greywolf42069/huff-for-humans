@@ -5,7 +5,7 @@ Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 
 Method: manual review of the Huff/EVM logic (explicit stack contracts for each macro and targeted traces of security-critical branches), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
-the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 116 tests passing at source commit `e5e054fe9b3e31a422b2c629d895ac7d9714cdfe` after ABI, arithmetic, nested mapping, and chain-ID domain corrections.
+the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 117 tests passing at source commit `abe09cd0c24f97d3bb291154106c6e6703d1da56` after ABI, arithmetic, nested mapping, and chain-ID domain corrections.
 
 ---
 
@@ -175,6 +175,15 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 **Regression evidence:** tests change Foundry's chain ID, independently derive the expected domain separator, and submit a correctly signed permit for the new chain ID. Both pass in the 116-test CI run.
 
+
+### L-3 — Constructor accepted nonzero call value (Fixed)
+
+**Impact:** deployment with nonzero `msg.value` succeeded even though the token has no payable constructor or ETH withdrawal path. A deployer could accidentally strand ETH in the contract.
+
+**Fix:** the constructor checks `CALLVALUE` before writing storage and reverts with the fixed-width `Nonpayable` reason word when value is nonzero.
+
+**Regression evidence:** `test_constructorRejectsNonzeroCallValue` deploys the committed creation bytecode with value and asserts that `CREATE` returns the zero address and the deployer's balance is unchanged. The 117-test CI run passes with committed-bytecode verification.
+
 EIP-712 domain separation still depends on chain-ID uniqueness: two forks that retain the same chain ID and verifying-contract address are indistinguishable to the domain separator.
 
 ## Known limitations (by design — documented, not bugs)
@@ -190,5 +199,5 @@ EIP-712 domain separation still depends on chain-ID uniqueness: two forks that r
 ```bash
 git submodule update --init --recursive
 make verify-bytecode   # asserts bytecode.txt matches the Huff source
-make test              # 116 tests, 0 failures (latest CI baseline)
+make test              # 117 tests, 0 failures (latest CI baseline)
 ```
