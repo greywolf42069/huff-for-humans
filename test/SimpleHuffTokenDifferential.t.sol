@@ -182,6 +182,59 @@ contract SimpleHuffTokenDifferentialTest is Test {
         _assertLogsEqual(huffLogs, referenceLogs);
     }
 
+    function test_boundaryParity_maxUintInfiniteAllowance() public {
+        bytes memory mintData = abi.encodeWithSelector(
+            IHuffToken.mint.selector,
+            ALICE,
+            type(uint256).max
+        );
+        _assertCallAndLogsEqual(mintData, mintData);
+
+        bytes memory approveData = abi.encodeWithSelector(
+            IHuffToken.approve.selector,
+            address(this),
+            type(uint256).max
+        );
+        vm.recordLogs();
+        vm.prank(ALICE);
+        (bool huffApproveOk, bytes memory huffApproveReturn) = address(huff).call(approveData);
+        Vm.Log[] memory huffApproveLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        vm.prank(ALICE);
+        (bool referenceApproveOk, bytes memory referenceApproveReturn) = address(referenceToken).call(approveData);
+        Vm.Log[] memory referenceApproveLogs = vm.getRecordedLogs();
+
+        assertTrue(huffApproveOk && referenceApproveOk, "max allowance approval failed");
+        assertEq(huffApproveReturn, referenceApproveReturn, "max approval return mismatch");
+        _assertLogsEqual(huffApproveLogs, referenceApproveLogs);
+
+        bytes memory spendData = abi.encodeWithSelector(
+            IHuffToken.transferFrom.selector,
+            ALICE,
+            BOB,
+            type(uint256).max
+        );
+        _assertCallAndLogsEqual(spendData, spendData);
+
+        assertEq(huff.totalSupply(), type(uint256).max, "Huff max supply changed");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "max supply mismatch");
+        assertEq(huff.balanceOf(ALICE), 0, "Huff source not fully debited");
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "max source balance mismatch");
+        assertEq(huff.balanceOf(BOB), type(uint256).max, "Huff recipient not fully credited");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "max recipient balance mismatch");
+        assertEq(
+            huff.allowance(ALICE, address(this)),
+            type(uint256).max,
+            "infinite allowance was decremented"
+        );
+        assertEq(
+            huff.allowance(ALICE, address(this)),
+            referenceToken.allowance(ALICE, address(this)),
+            "infinite allowance mismatch"
+        );
+    }
+
     function test_revertParity_unauthorizedMint() public {
         bytes memory callData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 1);
         _assertCallFailsAndLogsMatch(callData, ALICE);
