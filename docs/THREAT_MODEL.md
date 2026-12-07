@@ -41,7 +41,7 @@ The owner is trusted with mint authority in the current design. Owner compromise
 ## Trust assumptions and limitations
 
 - The owner is trusted with mint authority and can increase supply arbitrarily within uint256 limits. Mint balance and supply additions now reject overflow; transfer credits and permit nonce increments also have explicit overflow guards.
-- The EIP-712 domain separator is cached with its deployment chain ID. The getter falls back to recomputation if `CHAINID` changes, and permit always uses the current chain ID.
+- The EIP-712 domain separator is cached with its deployment chain ID. The getter falls back to recomputation if `CHAINID` changes, and permit always uses the current chain ID. This cannot distinguish two forks that deliberately retain the same chain ID and verifying-contract address; replay separation depends on chain-ID uniqueness.
 - Permit currently uses the EVM `ecrecover` precompile. Contract-wallet (EIP-1271) signatures are outside the current feature set.
 - The test harness, compiler binary, dependency revisions, and CI artifact sources must be pinned for reproducible results.
 - This model does not cover compiler vulnerabilities, consensus failures, malicious RPC infrastructure, or economic token design.
