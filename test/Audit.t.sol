@@ -63,7 +63,7 @@ contract SolidityAbiReference {
 
 contract SimpleHuffTokenAuditTest is Test {
     IHuffToken token;
-    SolidityAbiReference reference;
+    SolidityAbiReference abiOracle;
     address deployer;
 
     uint256 constant OWNER_PK = 0xA11CE;
@@ -89,7 +89,7 @@ contract SimpleHuffTokenAuditTest is Test {
         }
         require(deployed != address(0), "Deployment failed");
         token = IHuffToken(deployed);
-        reference = new SolidityAbiReference();
+        abiOracle = new SolidityAbiReference();
         owner = vm.addr(OWNER_PK);
     }
 
@@ -495,7 +495,7 @@ contract SimpleHuffTokenAuditTest is Test {
 
         for (uint256 i; i < selectors.length; ++i) {
             bytes memory payload = abi.encodePacked(selectors[i]);
-            (bool referenceOk, ) = address(reference).call(payload);
+            (bool referenceOk, ) = address(abiOracle).call(payload);
             (bool ok, ) = address(token).call(payload);
             assertFalse(referenceOk, "Solidity ABI decoder accepted missing arguments");
             assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
