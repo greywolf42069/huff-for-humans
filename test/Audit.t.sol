@@ -278,6 +278,13 @@ contract SimpleHuffTokenAuditTest is Test {
 
         assertEq(token.allowance(owner, spender), value, "permit did not set allowance");
         assertEq(token.nonces(owner), nonce + 1, "permit did not consume the nonce");
+        bytes32 inner = keccak256(abi.encode(owner, uint256(2)));
+        bytes32 expectedSlot = keccak256(abi.encode(spender, inner));
+        assertEq(
+            uint256(vm.load(address(token), expectedSlot)),
+            value,
+            "permit allowance not at Solidity nested mapping slot"
+        );
     }
 
     // ── permit with an out-of-range v recovers a bogus signer → revert ──────
@@ -602,6 +609,7 @@ contract SimpleHuffTokenAuditTest is Test {
             amount,
             "allowance is not stored at Solidity's nested mapping slot"
         );
+        assertEq(token.allowance(address(this), spenderAddress), amount);
     }
 
     function test_storage_balanceMatchesSolidityMappingFormula() public {
