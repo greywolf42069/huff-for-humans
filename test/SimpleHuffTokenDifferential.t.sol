@@ -182,6 +182,47 @@ contract SimpleHuffTokenDifferentialTest is Test {
         _assertLogsEqual(huffLogs, referenceLogs);
     }
 
+    function test_boundaryParity_maxUintExactRecipientCredit() public {
+        uint256 nearMax = type(uint256).max - 1;
+        huff.mint(ALICE, nearMax);
+        referenceToken.mint(ALICE, nearMax);
+        huff.mint(BOB, 1);
+        referenceToken.mint(BOB, 1);
+
+        bytes memory approveData = abi.encodeWithSelector(
+            IHuffToken.approve.selector,
+            address(this),
+            nearMax
+        );
+        vm.prank(ALICE);
+        (bool huffApproveOk, bytes memory huffApproveReturn) = address(huff).call(approveData);
+        vm.prank(ALICE);
+        (bool referenceApproveOk, bytes memory referenceApproveReturn) = address(referenceToken).call(approveData);
+        assertTrue(huffApproveOk && referenceApproveOk, "near-max approval failed");
+        assertEq(huffApproveReturn, referenceApproveReturn, "near-max approval return mismatch");
+
+        bytes memory spendData = abi.encodeWithSelector(
+            IHuffToken.transferFrom.selector,
+            ALICE,
+            BOB,
+            nearMax
+        );
+        _assertCallAndLogsEqual(spendData, spendData);
+
+        assertEq(huff.totalSupply(), type(uint256).max, "supply did not reach exact max");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "exact-max supply mismatch");
+        assertEq(huff.balanceOf(ALICE), 0, "near-max source not fully debited");
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "near-max source mismatch");
+        assertEq(huff.balanceOf(BOB), type(uint256).max, "recipient did not reach exact max");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "exact-max recipient mismatch");
+        assertEq(huff.allowance(ALICE, address(this)), 0, "finite allowance not fully consumed");
+        assertEq(
+            huff.allowance(ALICE, address(this)),
+            referenceToken.allowance(ALICE, address(this)),
+            "near-max allowance mismatch"
+        );
+    }
+
     function test_boundaryParity_zeroAmountOperations() public {
         bytes memory mintData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 0);
         _assertCallAndLogsEqual(mintData, mintData);
