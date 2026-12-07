@@ -37,6 +37,8 @@ This permits direct storage-slot comparison and gives an independent compiler-de
 | `testFuzz_burnFromParity` | Fuzzed mint and burn amounts | Success/revert, Transfer log, supply, balance, remaining allowance |
 | `test_permitParity` | Fixed ECDSA key, independently signed digests | Success/revert, Approval log, nonce, allowance |
 | `test_transferOwnershipAndOwnerMintParity` | Ownership handoff and subsequent owner mint | Empty return data, OwnershipTransferred and Transfer logs, owner, supply, recipient balance |
+| `test_revertParity_unauthorizedMint` | Non-owner mint attempt | Revert parity, no logs, unchanged supply and recipient balance |
+| `test_revertParity_insufficientBalanceRestoresAllowance` | Approved spend exceeds source balance | Revert parity, no logs, unchanged balances/supply, allowance rollback |
 
 Permit signatures are generated separately for each contract address. This is required: EIP-712 binds the verifying contract into the domain separator, so a signature valid for the Huff deployment must not be reused for the Solidity reference deployment.
 
@@ -45,8 +47,8 @@ The fuzz runner is configured for 256 runs. The exact toolchain and submodule re
 ## What is not yet proven
 
 - The Solidity reference is independently written but is not a formal specification. A shared misunderstanding of ERC-20 or EIP-2612 semantics can still exist in both implementations.
-- Differential tests cover every state-changing function's successful path, but do not yet compare every revert branch or every malformed calldata variant.
-- Trailing-calldata behavior is compared for `balanceOf`, not every selector.
+- Differential tests cover every state-changing function's successful path plus two representative failure paths. They do not yet compare every revert branch or every malformed calldata variant.
+- The ABI-decoder suite checks a trailing 32-byte word on all 17 selectors; it compares acceptance, not stateful return bytes, against the decoder oracle.
 - Successful-path event comparison now covers every event-producing function: Transfer, Approval, and OwnershipTransferred.
 - Revert data is not required to match byte-for-byte. The primary comparison is success/revert and resulting state.
 - This is regression evidence, not formal verification or an independent third-party audit.
