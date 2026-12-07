@@ -623,4 +623,59 @@ contract SimpleHuffTokenAuditTest is Test {
         );
     }
 
+    function test_domainSeparator_recomputesAfterChainIdChange() public {
+        uint256 forkChainId = block.chainid + 1;
+        vm.chainId(forkChainId);
+
+        bytes32 expected = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                forkChainId,
+                address(token)
+            )
+        );
+        assertEq(token.DOMAIN_SEPARATOR(), expected, "stale domain separator after chain-id change");
+    }
+
+    function test_permit_usesDomainForCurrentChainId() public {
+        uint256 forkChainId = block.chainid + 1;
+        vm.chainId(forkChainId);
+        uint256 value = 321;
+        uint256 deadline = block.timestamp + 1 hours;
+        uint256 nonce = token.nonces(owner);
+
+        bytes32 domainSeparator = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                forkChainId,
+                address(token)
+            )
+        );
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256(
+                    "Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"
+                ),
+                owner,
+                spender,
+                value,
+                nonce,
+                deadline
+            )
+        );
+        bytes32 digest = keccak256(abi.encodePacked("\\x19\\x01", domainSeparator, structHash));
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(OWNER_PK, digest);
+
+        token.permit(owner, spender, value, deadline, v, r, sigS);
+        assertEq(token.allowance(owner, spender), value);
+    }
+
 }
