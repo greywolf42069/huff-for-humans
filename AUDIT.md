@@ -6,7 +6,7 @@ Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 Method: manual review of the Huff/EVM logic (stack-effect tracing of every macro and
 branch), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
-the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 99 tests passing at source commit `d97e5a1b2931ab5f5db3bceac29f223fbcb8eecf` before the latest documentation synchronization.
+the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 103 tests passing at source commit `2ba65c74de9f8f928c623a34d190917eda686790` after ABI, arithmetic, and nested mapping corrections.
 
 ---
 
@@ -158,6 +158,15 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 **Regression evidence:** mint overflow is tested at `uint256.max`; nonce overflow is tested by setting the nonce mapping slot to `uint256.max` and submitting a correctly signed digest. Both revert without changing the prior value.
 
+
+### L-2 — Nested allowance mapping keys were hashed in reverse order (Fixed)
+
+**Impact:** all internal allowance paths used the same noncanonical slot derivation, so ordinary approve/allowance/transferFrom tests passed. However, allowance values were stored at `keccak256(abi.encode(innerSlot, spender))` rather than Solidity's nested-mapping slot `keccak256(abi.encode(spender, innerSlot))`. This broke the documented Solidity-compatible storage layout and would complicate direct storage inspection, proofs, migration, or interoperability with tooling expecting the declared mapping layout.
+
+**Fix:** removed the erroneous second-hash stack swap in `allowance`, `approve`, `transferFrom`, `burnFrom`, and `permit`.
+
+**Regression evidence:** tests independently derive the expected mapping slot with `keccak256(abi.encode(owner, 2))` followed by `keccak256(abi.encode(spender, innerSlot))`, then compare `vm.load` with the expected allowance after both `approve` and `permit`. The corrected source passed the 103-test CI run.
+
 ## Known limitations (by design — documented, not bugs)
 
 1. **Cached domain separator.** Computed once at deploy. If the chain undergoes a
@@ -174,5 +183,5 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 ```bash
 git submodule update --init --recursive
 make verify-bytecode   # asserts bytecode.txt matches the Huff source
-make test              # 99 tests, 0 failures (latest CI baseline)
+make test              # 103 tests, 0 failures (latest CI baseline)
 ```
