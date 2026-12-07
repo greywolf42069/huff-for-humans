@@ -189,6 +189,6 @@ The checker is deliberately fail-closed for opcodes it does not model. Its curre
 
 ## Verification evidence and limitations
 
-The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. CI verified 123 tests passing at test commit `8a51824c4a32b306ae0a92d09a13cad50729308b`, including direct `vm.load` assertions for `approve` and `permit` mapping writes, Solidity ABI-decoder differential tests, and chain-ID-change permit tests. The current branch CI verified the committed bytecode against this source; the deployed runtime is 2,814 bytes.
+The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. CI verified 123 tests passing at CI commit `601144c040c39b0917ee51d4b57799c6f8a7e33b`, including direct `vm.load` assertions for `approve` and `permit` mapping writes, Solidity ABI-decoder differential tests, and chain-ID-change permit tests. The current branch CI verified the committed bytecode against this source, passed the stack/control-flow analyzer (1,091 reachable instruction offsets; max stack depth 7), and ran all 123 tests; the deployed runtime is 2,814 bytes.
 
 This is a manual opcode-level audit plus regression testing, not formal verification. A future improvement is a machine-checked stack-effect/control-flow analysis and differential execution against a separately compiled Solidity reference.
