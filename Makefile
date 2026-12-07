@@ -1,4 +1,4 @@
-.PHONY: all build test fmt clean install verify-bytecode
+.PHONY: all build test fmt clean install verify-bytecode stack-check
 
 HUFF_SRC := SimpleHuffToken.huff
 BYTECODE := bytecode.txt
@@ -27,6 +27,9 @@ verify-bytecode:
 		echo "ERROR: bytecode.txt is stale. Run 'make build' and commit."; \
 		rm -f bytecode_check.txt; exit 1; \
 	fi
+
+stack-check:
+	@python3 scripts/evm_stack_check.py $(BYTECODE)
 
 fmt:
 	@forge fmt
