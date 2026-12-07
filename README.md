@@ -59,6 +59,7 @@ Do not deploy the example to a network with value or assets at risk. It has not 
 | `docs/RESEARCH_METHOD.md` | Evidence standards and reproduction protocol |
 | `docs/STACK_AND_STORAGE.md` | Stack notation, mapping derivations, and storage audit |
 | `docs/DIFFERENTIAL_TESTING.md` | Solidity reference design, comparisons, and coverage limits |
+| `docs/DEPLOYMENT_CHECKLIST.md` | Deployment invariants and release evidence checklist |
 | `docs-old/` | Original tutorial material, retained as historical material |
 
 ## Architecture at a glance
@@ -87,7 +88,8 @@ Start with:
 2. [ABI conformance audit](./docs/ABI_CONFORMANCE.md) — how raw calldata differs from compiler-decoded arguments.
 3. [Research and verification method](./docs/RESEARCH_METHOD.md) — how to reproduce and substantiate claims.
 4. [Differential testing](./docs/DIFFERENTIAL_TESTING.md) — how the Solidity reference is used and what it does not prove.
-5. [Audit history](./AUDIT.md) — previously identified defects and their regression tests.
+5. [Deployment checklist](./docs/DEPLOYMENT_CHECKLIST.md) — deployment invariants, limitations, and release evidence.
+6. [Audit history](./AUDIT.md) — previously identified defects and their regression tests.
 
 Each future contract should have its own engineering journal: design motivation, adversarial scenarios, alternatives considered, stack/storage invariants, tests and toolchain, measured results, limitations, and unresolved questions.
 
