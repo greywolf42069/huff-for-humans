@@ -495,6 +495,10 @@
 
 // ========== Constructor ==========
 #define macro CONSTRUCTOR() = takes(0) returns(0) {
+    // The deployment transaction is nonpayable just like runtime entry points.
+    callvalue iszero constructor_payable jumpi
+    REVERT_WITH_REASON(0x4e6f6e70617961626c6500000000000000000000000000000000000000000000)
+    constructor_payable:
     caller [OWNER_SLOT] sstore
 
     // Cache the deployment-chain domain separator. Runtime paths compare
