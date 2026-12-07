@@ -296,6 +296,34 @@ contract SimpleHuffTokenDifferentialTest is Test {
         assertEq(huff.totalSupply(), referenceToken.totalSupply());
     }
 
+    function test_revertParity_permitNonceOverflow() public {
+        address permitOwner = vm.addr(PERMIT_PK);
+        bytes32 nonceSlot = keccak256(abi.encode(permitOwner, uint256(4)));
+        vm.store(address(huff), nonceSlot, bytes32(type(uint256).max));
+        vm.store(address(referenceToken), nonceSlot, bytes32(type(uint256).max));
+
+        bytes memory huffPermitData = _buildPermitCallData(permitOwner, address(huff));
+        bytes memory referencePermitData = _buildPermitCallData(permitOwner, address(referenceToken));
+
+        vm.recordLogs();
+        (bool huffOk, ) = address(huff).call(huffPermitData);
+        Vm.Log[] memory huffLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        (bool referenceOk, ) = address(referenceToken).call(referencePermitData);
+        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+
+        assertFalse(huffOk, "Huff permit unexpectedly accepted nonce overflow");
+        assertEq(huffOk, referenceOk, "permit nonce overflow behavior mismatch");
+        _assertLogsEqual(huffLogs, referenceLogs);
+        assertEq(huff.nonces(permitOwner), type(uint256).max, "Huff nonce changed on revert");
+        assertEq(
+            referenceToken.nonces(permitOwner),
+            type(uint256).max,
+            "reference nonce changed on revert"
+        );
+    }
+
     function test_permitParity() public {
         address permitOwner = vm.addr(PERMIT_PK);
         bytes memory huffPermitData = _buildPermitCallData(permitOwner, address(huff));
