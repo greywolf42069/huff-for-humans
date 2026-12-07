@@ -816,4 +816,28 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(tokenOk, oracleOk, "Huff and Solidity ABI decoder disagree on uint8");
     }
 
+    function test_domainSeparatorCacheStoresDeploymentChainId() public view {
+        bytes32 expectedDomain = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                block.chainid,
+                address(token)
+            )
+        );
+        assertEq(
+            vm.load(address(token), bytes32(uint256(5))),
+            expectedDomain,
+            "deployment domain cache mismatch"
+        );
+        assertEq(
+            vm.load(address(token), bytes32(uint256(6))),
+            bytes32(block.chainid),
+            "cached domain chain ID mismatch"
+        );
+    }
+
 }
