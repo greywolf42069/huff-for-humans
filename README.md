@@ -14,9 +14,9 @@ The repository currently contains one worked contract, `SimpleHuffToken.huff`: a
 
 ## Repository status
 
-The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The current documented baseline is 93 Foundry tests and a 1,829-byte deployed runtime.
+The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The CI-verified baseline at commit `d97e5a1b2931ab5f5db3bceac29f223fbcb8eecf` is **99 Foundry tests passing**, with a **2,509-byte deployed runtime**. The run used `huffc 0.3.2` and Foundry `1.10.1`; the workflow compiled the source, ran the suite, and uploaded the resulting creation-bytecode artifact. This is a measured CI result, not a third-party audit or formal proof.
 
-Those are repository-reported baseline claims, not a fresh test run performed by every reader. Reproduce them locally using the commands below. The current audit work also identifies ABI-boundary questions around truncated calldata and non-canonical address words; see [ABI conformance](./docs/ABI_CONFORMANCE.md). Those questions must not be treated as fixed until regression tests and implementation changes demonstrate it.
+All static-argument handlers now enforce minimum calldata lengths, and all address arguments are checked for zero upper 96 bits. Regression tests cover selector-only calls and malformed address words across the dispatched interface. Mint, recipient-credit, and permit-nonce additions also reject uint256 overflow. See [ABI conformance](./docs/ABI_CONFORMANCE.md) and [audit history](./AUDIT.md) for scope and remaining work.
 
 ## Quick start
 
@@ -87,7 +87,7 @@ Each future contract should have its own engineering journal: design motivation,
 
 ## Toolchain and reproducibility caveat
 
-The repository currently documents Huff 0.3.2, while the CI workflow downloads an artifact from a `nightly` release URL. A moving release channel is not sufficient compiler pinning. Until CI installs a verified immutable release or checksum-pinned binary, treat compiler reproducibility as an open item and record the exact binary used for each build.
+CI pins the Huff compiler to the commit-addressed release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418` and verifies `huffc 0.3.2` before building. The release asset does not publish a SHA-256 digest in its GitHub release metadata, so binary checksum verification remains open. Foundry is currently installed through the `foundry-rs/foundry-toolchain@v1` action; pinning that action and the transitive GitHub Actions by full commit SHA remains a reproducibility improvement.
 
 ## License
 
