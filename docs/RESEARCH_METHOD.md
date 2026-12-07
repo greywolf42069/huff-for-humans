@@ -92,12 +92,12 @@ This is an educational and self-audit repository, not a third-party security cer
 
 ## Latest verified CI snapshot
 
-- Source commit: `2ba65c74de9f8f928c623a34d190917eda686790`
+- Source commit: `3a8d3e6285fc46f93baed0b2702a021a70047008`
 - Huff compiler: `huffc 0.3.2` from release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418`.
 - Compiler archive SHA-256: `5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3`.
 - Foundry: `1.10.1`
-- Test suites: 4 debug + 31 audit + 68 functional/fuzz = 103 passed, 0 failed, 0 skipped.
-- Deployed runtime: 2,504 bytes.
-- Build: CI compiled the Huff source and tested the freshly generated `bytecode.txt` artifact. Independent `vm.load` tests verified canonical Solidity nested mapping slots after `approve` and `permit`.
+- Test suites: 4 debug + 36 audit + 68 functional/fuzz = 108 passed, 0 failed, 0 skipped.
+- Deployed runtime: 2,787 bytes.
+- Build: CI compiled the Huff source and tested the freshly generated `bytecode.txt` artifact. Independent `vm.load` tests verified canonical Solidity nested mapping slots after `approve` and `permit`; raw ABI boundary tests were differentially checked against a Solidity ABI-decoder oracle; chain-ID-change tests verified current EIP-712 domain separation.
 
 This snapshot is an observed CI result. It is not a third-party audit, formal verification, or evidence that the current branch head has identical output until committed-bytecode verification passes on the latest branch head.
