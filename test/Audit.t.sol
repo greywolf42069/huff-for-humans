@@ -794,4 +794,26 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(token.nonces(owner), nonce, "old-chain signature consumed nonce");
     }
 
+    function test_abi_nonCanonicalUint8PermitV_matchesSolidityOracle() public {
+        bytes memory payload = abi.encodeWithSelector(
+            IHuffToken.permit.selector,
+            owner,
+            spender,
+            1,
+            block.timestamp + 1 hours,
+            uint8(27),
+            bytes32(uint256(1)),
+            bytes32(uint256(1))
+        );
+        // The uint8 v word is at calldata offset 4 + 4 * 32 = 132.
+        assembly {
+            mstore(add(add(payload, 0x20), 132), add(27, shl(8, 1)))
+        }
+
+        (bool oracleOk, ) = address(abiOracle).call(payload);
+        (bool tokenOk, ) = address(token).call(payload);
+        assertFalse(oracleOk, "Solidity ABI decoder accepted dirty uint8");
+        assertEq(tokenOk, oracleOk, "Huff and Solidity ABI decoder disagree on uint8");
+    }
+
 }
