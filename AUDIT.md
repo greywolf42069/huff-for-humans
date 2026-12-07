@@ -5,7 +5,7 @@ Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 
 Method: manual handler-by-handler stack/control-flow review (including branch joins and terminal failure paths), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
-the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 127 tests passing at CI commit `833e0e3c63b125754a0dcb9c7fa1496b79f64ba9` after ABI, arithmetic, nested mapping, chain-ID domain, ownership-event, and void-return corrections.
+the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 128 tests passing at CI commit `e3ea3b90d1153d4fd86d1ba1e329d612182cb339` after ABI, arithmetic, nested mapping, chain-ID domain, ownership-event, and void-return corrections.
 
 ---
 
@@ -192,7 +192,7 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 **Fix:** both void handlers now terminate with STOP and return empty data. transferOwnership also emits OwnershipTransferred(previousOwner, newOwner) with the standard indexed-topic layout.
 
-**Regression evidence:** the Solidity behavioral reference already models the ownership event and void return behavior. Differential tests now compare exact successful return bytes and logs for approve, mint, burn, transfer, transferFrom, burnFrom, permit, and ownership transfer. The 127-test CI run passes with committed-bytecode verification, the structural stack/control-flow checker, and five analyzer mutation tests.
+**Regression evidence:** the Solidity behavioral reference already models the ownership event and void return behavior. Differential tests now compare exact successful return bytes and logs for approve, mint, burn, transfer, transferFrom, burnFrom, permit, and ownership transfer. The 128-test CI run passes with committed-bytecode verification, the structural stack/control-flow checker, and five analyzer mutation tests.
 
 EIP-712 domain separation still depends on chain-ID uniqueness: two forks that retain the same chain ID and verifying-contract address are indistinguishable to the domain separator.
 
@@ -209,5 +209,5 @@ EIP-712 domain separation still depends on chain-ID uniqueness: two forks that r
 ```bash
 git submodule update --init --recursive
 make verify-bytecode   # asserts bytecode.txt matches the Huff source
-make test              # 127 tests, 0 failures (latest CI baseline)
+make test              # 128 tests, 0 failures (latest CI baseline)
 ```
