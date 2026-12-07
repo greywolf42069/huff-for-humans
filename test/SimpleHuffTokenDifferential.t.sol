@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import "forge-std/Test.sol";
+import {IHuffToken} from "./SimpleHuffToken.t.sol";
+import {SolidityTokenReference} from "./SolidityTokenReference.sol";
+
+/// @notice Differential tests compare observable behavior, not implementation details.
+contract SimpleHuffTokenDifferentialTest is Test {
+    IHuffToken internal huff;
+    SolidityTokenReference internal reference;
+
+    address internal constant ALICE = address(0xA11CE);
+    address internal constant BOB = address(0xB0B);
+    uint256 internal constant PERMIT_PK = 0xA11CE;
+
+    function setUp() public {
+        string memory bytecodeHex = vm.readFile("bytecode.txt");
+        bytes memory bytecode = vm.parseBytes(bytecodeHex);
+        address deployed;
+        assembly {
+            deployed := create(0, add(bytecode, 0x20), mload(bytecode))
+        }
+        require(deployed != address(0), "Huff deployment failed");
+        huff = IHuffToken(deployed);
+        reference = new SolidityTokenReference();
+
+        assertEq(huff.owner(), reference.owner(), "owner mismatch at deployment");
+        assertEq(huff.DOMAIN_SEPARATOR(), reference.DOMAIN_SEPARATOR(), "domain mismatch at deployment");
+    }
+
+    function testFuzz_transferParity(
+        uint96 minted,
+        uint96 amount,
+        address recipient
+    ) public {
+        vm.assume(recipient != address(0));
+        vm.assume(amount <= minted);
+
+        huff.mint(address(this), minted);
+        reference.mint(address(this), minted);
+
+        bytes memory callData = abi.encodeWithSelector(IHuffToken.transfer.selector, recipient, amount);
+        vm.recordLogs();
+        (bool huffOk, bytes memory huffReturn) = address(huff).call(callData);
+        Vm.Log[] memory huffLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        (bool referenceOk, bytes memory referenceReturn) = address(reference).call(callData);
+        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+
+        assertEq(huffOk, referenceOk, "transfer success mismatch");
+        assertEq(huffReturn, referenceReturn, "transfer return data mismatch");
+        _assertLogsEqual(huffLogs, referenceLogs);
+
+        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(address(this)), reference.balanceOf(address(this)), "sender balance mismatch");
+        assertEq(huff.balanceOf(recipient), reference.balanceOf(recipient), "recipient balance mismatch");
+    }
+
+    function testFuzz_transferFromAllowanceParity(
+        uint96 minted,
+        uint96 approved,
+        uint96 spent
+    ) public {
+        vm.assume(approved <= minted);
+        vm.assume(spent <= approved);
+
+        huff.mint(ALICE, minted);
+        reference.mint(ALICE, minted);
+
+        bytes memory approveData = abi.encodeWithSelector(IHuffToken.approve.selector, address(this), approved);
+        vm.prank(ALICE);
+        (bool huffApproveOk, bytes memory huffApproveReturn) = address(huff).call(approveData);
+        vm.prank(ALICE);
+        (bool refApproveOk, bytes memory refApproveReturn) = address(reference).call(approveData);
+        assertEq(huffApproveOk, refApproveOk, "approve success mismatch");
+        assertEq(huffApproveReturn, refApproveReturn, "approve return mismatch");
+
+        bytes memory spendData = abi.encodeWithSelector(
+            IHuffToken.transferFrom.selector,
+            ALICE,
+            BOB,
+            spent
+        );
+        vm.recordLogs();
+        (bool huffOk, bytes memory huffReturn) = address(huff).call(spendData);
+        Vm.Log[] memory huffLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        (bool referenceOk, bytes memory referenceReturn) = address(reference).call(spendData);
+        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+
+        assertEq(huffOk, referenceOk, "transferFrom success mismatch");
+        assertEq(huffReturn, referenceReturn, "transferFrom return mismatch");
+        _assertLogsEqual(huffLogs, referenceLogs);
+
+        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(ALICE), reference.balanceOf(ALICE), "source balance mismatch");
+        assertEq(huff.balanceOf(BOB), reference.balanceOf(BOB), "recipient balance mismatch");
+        assertEq(huff.allowance(ALICE, address(this)), reference.allowance(ALICE, address(this)), "allowance mismatch");
+    }
+
+    function testFuzz_burnFromParity(uint96 minted, uint96 burned) public {
+        vm.assume(burned <= minted);
+        huff.mint(ALICE, minted);
+        reference.mint(ALICE, minted);
+
+        bytes memory approveData = abi.encodeWithSelector(IHuffToken.approve.selector, address(this), burned);
+        vm.prank(ALICE);
+        address(huff).call(approveData);
+        vm.prank(ALICE);
+        address(reference).call(approveData);
+
+        bytes memory burnData = abi.encodeWithSelector(IHuffToken.burnFrom.selector, ALICE, burned);
+        vm.recordLogs();
+        (bool huffOk, ) = address(huff).call(burnData);
+        Vm.Log[] memory huffLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        (bool referenceOk, ) = address(reference).call(burnData);
+        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+
+        assertEq(huffOk, referenceOk, "burnFrom success mismatch");
+        _assertLogsEqual(huffLogs, referenceLogs);
+        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(ALICE), reference.balanceOf(ALICE), "balance mismatch");
+        assertEq(huff.allowance(ALICE, address(this)), reference.allowance(ALICE, address(this)), "allowance mismatch");
+    }
+
+    function test_permitParity() public {
+        address permitOwner = vm.addr(PERMIT_PK);
+        uint256 value = 777;
+        uint256 deadline = block.timestamp + 1 days;
+        uint256 nonce = huff.nonces(permitOwner);
+        assertEq(nonce, reference.nonces(permitOwner));
+
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256("Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"),
+                permitOwner,
+                BOB,
+                value,
+                nonce,
+                deadline
+            )
+        );
+        bytes32 digest = keccak256(
+            abi.encodePacked("\x19\x01", huff.DOMAIN_SEPARATOR(), structHash)
+        );
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(PERMIT_PK, digest);
+
+        bytes memory permitData = abi.encodeWithSelector(
+            IHuffToken.permit.selector,
+            permitOwner,
+            BOB,
+            value,
+            deadline,
+            v,
+            r,
+            sigS
+        );
+        vm.recordLogs();
+        (bool huffOk, ) = address(huff).call(permitData);
+        Vm.Log[] memory huffLogs = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        (bool referenceOk, ) = address(reference).call(permitData);
+        Vm.Log[] memory referenceLogs = vm.getRecordedLogs();
+
+        assertEq(huffOk, referenceOk, "permit success mismatch");
+        _assertLogsEqual(huffLogs, referenceLogs);
+        assertEq(huff.nonces(permitOwner), reference.nonces(permitOwner), "nonce mismatch");
+        assertEq(huff.allowance(permitOwner, BOB), reference.allowance(permitOwner, BOB), "permit allowance mismatch");
+    }
+
+    function test_transferOwnershipAndOwnerMintParity() public {
+        huff.transferOwnership(ALICE);
+        reference.transferOwnership(ALICE);
+        assertEq(huff.owner(), reference.owner(), "new owner mismatch");
+
+        vm.prank(ALICE);
+        huff.mint(BOB, 42);
+        vm.prank(ALICE);
+        reference.mint(BOB, 42);
+
+        assertEq(huff.totalSupply(), reference.totalSupply(), "supply mismatch");
+        assertEq(huff.balanceOf(BOB), reference.balanceOf(BOB), "mint balance mismatch");
+    }
+
+    function _assertLogsEqual(Vm.Log[] memory actual, Vm.Log[] memory expected) internal {
+        assertEq(actual.length, expected.length, "log count mismatch");
+        for (uint256 i; i < actual.length; ++i) {
+            assertEq(actual[i].topics.length, expected[i].topics.length, "topic count mismatch");
+            for (uint256 j; j < actual[i].topics.length; ++j) {
+                assertEq(actual[i].topics[j], expected[i].topics[j], "log topic mismatch");
+            }
+            assertEq(actual[i].data, expected[i].data, "log data mismatch");
+        }
+    }
+}
