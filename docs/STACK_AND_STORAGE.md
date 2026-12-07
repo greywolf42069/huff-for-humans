@@ -41,6 +41,37 @@ The order is significant. Reversing the two words changes the hash and therefore
 
 The EVM does not require the operand stack to be empty when a frame terminates. Therefore, the dispatcher’s retained selector and temporary values left beneath a handler's active operands are acceptable only because every handler terminates the frame and never returns to shared dispatch code. A future refactor that adds internal calls or shared continuations must re-derive these stack contracts rather than assuming a clean stack at each label.
 
+## Handler-level stack and control-flow review
+
+Manual pass completed against the current Huff source. Snapshots below use top-first notation and omit scratch-memory contents unless they affect a later operation. A handler may retain the dispatcher selector at the bottom of the stack; handlers that explicitly execute POP drop it. Every success path terminates the frame, so no handler is expected to restore a shared dispatcher stack.
+
+| Handler group | Active stack at the core operation | Branch convergence and successful termination |
+|---|---|---|
+| totalSupply, decimals, name, symbol, owner | Selector only; storage getters push one result before memory encoding | RETURN; fixed-width getters return 32 bytes, name/symbol return 96-byte ABI dynamic-string encodings |
+| DOMAIN_SEPARATOR | Selector only; BUILD_DOMAIN_SEPARATOR pushes one result when the cached chain ID differs | Both cached and rebuilt paths write one word and RETURN 32 bytes |
+| balanceOf | After address validation: [account, selector]; HASH_PAIR produces [balanceSlot, selector] | SLOAD result is ABI-encoded and RETURNs 32 bytes |
+| allowance | Owner/base hash, then spender/inner hash; final active value is [allowance, selector] | RETURNs 32 bytes |
+| nonces | Address/base hash; final active value is [nonce, selector] | RETURNs 32 bytes |
+| transfer | After POP: [amount, to]; sender debit and recipient credit each consume their derived slot | Insufficient-balance and overflow branches terminate in REVERT; success emits Transfer and RETURNs true |
+| approve | After POP: [amount, spender]; nested slot is hash(spender, hash(caller, slot2)) | Zero-spender branch reverts; success emits Approval and RETURNs true |
+| transferFrom | After POP: [amount, to, from]; allowance slot is hash(caller, hash(from, slot2)) | Finite and infinite-allowance paths both converge to [amount, to, from]; balance/overflow failures REVERT; success emits Transfer and RETURNs true |
+| mint | [amount, to, selector]; balance and total-supply additions are checked independently | Authorization, zero-recipient, and overflow failures REVERT; success emits Transfer and STOPs with empty return data |
+| burn | [amount, selector]; balance is checked before debit, then total supply is reduced | Insufficient-balance branch REVERTs; success emits Transfer and STOPs |
+| burnFrom | After POP: [amount, from]; finite/infinite allowance paths converge to [amount, from] | Allowance and balance failures REVERT; success debits balance/supply, emits Transfer, and STOPs |
+| transferOwnership | After loading both values: [newOwner, oldOwner, selector]; after SSTORE both values remain available | Zero-owner/authorization failures REVERT; success orders [oldOwner, newOwner] for LOG3 and STOPs with empty return data |
+| permit | After nonce update: [oldNonce, selector]; oldNonce is written into the struct preimage; digest is later the active value for STATICCALL | Expiry, nonce overflow, precompile failure, and signer mismatch terminate in REVERT; success stores allowance, emits Approval, and STOPs |
+| CONSTRUCTOR | Empty initial stack; CALLVALUE gate precedes storage writes | Nonzero value REVERTs; otherwise owner and domain cache are stored and the initcode returns runtime bytes |
+
+### Branch invariants
+
+- In transferFrom, the infinite-allowance branch removes exactly the allowance and slot words; the finite branch stores the decremented allowance. Both reach the source-balance check with the same active argument stack.
+- In burnFrom, the corresponding allowance branches also converge with [amount, from]. The balance check and total-supply subtraction therefore use the same operands in either case.
+- Overflow checks compare the computed sum against the addend. For each addition, the duplicated operands are arranged so LT evaluates newValue < addend; the JUMPI consumes only the predicate and destination.
+- Every REVERT_WITH_REASON call is terminal. It may leave unrelated words beneath its own operands, but REVERT ends the frame and those words cannot flow into another handler.
+- The two void handlers corrected in this pass (mint and transferOwnership) use STOP rather than returning a stray 32-byte success word. The ownership handler preserves both indexed event arguments until LOG3 consumes them.
+
+This is a manual source-level review, not a machine-checked stack proof. A future static checker should validate stack height, DUP/SWAP reachability, jump destinations, and stack compatibility at every control-flow join directly from compiled bytecode.
+
 ### Opcode-order checklist
 
 - `MSTORE`: top item is the offset; next item is the value.
