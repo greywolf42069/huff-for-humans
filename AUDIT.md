@@ -3,8 +3,7 @@
 Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 `bytecode.txt`, and the Foundry test suites under `test/`.
 
-Method: manual review of the Huff/EVM logic (stack-effect tracing of every macro and
-branch), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
+Method: manual review of the Huff/EVM logic (explicit stack contracts for each macro and targeted traces of security-critical branches), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
 the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 116 tests passing at source commit `e5e054fe9b3e31a422b2c629d895ac7d9714cdfe` after ABI, arithmetic, nested mapping, and chain-ID domain corrections.
 
@@ -165,7 +164,7 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 **Fix:** removed the erroneous second-hash stack swap in `allowance`, `approve`, `transferFrom`, `burnFrom`, and `permit`.
 
-**Regression evidence:** tests independently derive the expected mapping slot with `keccak256(abi.encode(owner, 2))` followed by `keccak256(abi.encode(spender, innerSlot))`, then compare `vm.load` with the expected allowance after both `approve` and `permit`. The corrected source passed the 103-test CI run.
+**Regression evidence:** tests independently derive the expected mapping slot with `keccak256(abi.encode(owner, 2))` followed by `keccak256(abi.encode(spender, innerSlot))`, then compare `vm.load` with the expected allowance after both `approve` and `permit`. The corrected source passed the 116-test CI run.
 
 
 ### M-4 — Cached EIP-712 domain separator became stale after chain-ID changes (Fixed)
@@ -174,7 +173,9 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 **Fix:** cache both the domain separator and its deployment chain ID. `DOMAIN_SEPARATOR()` returns the cache only while `CHAINID` matches; otherwise it reconstructs the domain separator. `permit` always reconstructs the separator using the current `CHAINID`.
 
-**Regression evidence:** tests change Foundry's chain ID, independently derive the expected domain separator, and submit a correctly signed permit for the new chain ID. Both pass in the 108-test CI run.
+**Regression evidence:** tests change Foundry's chain ID, independently derive the expected domain separator, and submit a correctly signed permit for the new chain ID. Both pass in the 116-test CI run.
+
+EIP-712 domain separation still depends on chain-ID uniqueness: two forks that retain the same chain ID and verifying-contract address are indistinguishable to the domain separator.
 
 ## Known limitations (by design — documented, not bugs)
 
@@ -189,5 +190,5 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 ```bash
 git submodule update --init --recursive
 make verify-bytecode   # asserts bytecode.txt matches the Huff source
-make test              # 108 tests, 0 failures (latest CI baseline)
+make test              # 116 tests, 0 failures (latest CI baseline)
 ```
