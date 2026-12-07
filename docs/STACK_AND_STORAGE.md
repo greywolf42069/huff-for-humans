@@ -93,6 +93,6 @@ The independent test reconstructs the domain separator and struct hash from the 
 
 ## Verification evidence and limitations
 
-The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. The latest verified CI run before the storage-layout tests reported 101 passing tests. The storage-layout fix is pending its own full CI run; do not treat it as verified until that run succeeds.
+The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. CI verified 103 tests passing at source commit `2ba65c74de9f8f928c623a34d190917eda686790`, including direct `vm.load` assertions for `approve` and `permit` mapping writes. The committed bytecode is being synchronized to that tested source.
 
 This is a manual opcode-level audit plus regression testing, not formal verification. A future improvement is a machine-checked stack-effect/control-flow analysis and differential execution against a separately compiled Solidity reference.
