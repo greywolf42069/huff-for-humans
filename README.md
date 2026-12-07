@@ -49,6 +49,8 @@ Do not deploy the example to a network with value or assets at risk. It has not 
 | `SimpleHuffToken.huff` | Huff implementation |
 | `bytecode.txt` | Committed creation bytecode |
 | `test/SimpleHuffToken.t.sol` | Functional, fuzz, and state-transition tests |
+| `test/SolidityTokenReference.sol` | Independent Solidity behavioral oracle (test-only) |
+| `test/SimpleHuffTokenDifferential.t.sol` | Differential state, return-data, and event tests |
 | `test/Audit.t.sol` | EIP-712, permit, event, and adversarial tests |
 | `test/Debug.t.sol` | Low-level call/debug harness |
 | `AUDIT.md` | Historical findings, fixes, and known limitations |
