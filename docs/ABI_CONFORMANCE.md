@@ -12,7 +12,7 @@ The dispatcher checks for a complete four-byte selector. Every handler with stat
 
 These checks were introduced after reproducing two concrete defects: a truncated `burn(uint256)` call could be interpreted as a zero amount, and a non-canonical `balanceOf(address)` word was accepted. The initial patch used reversed comparison predicates and caused broad test failures; the corrected predicates were then verified by CI. This history is retained because it demonstrates why stack-level and regression validation matter.
 
-The CI-verified regression suite now tests selector-only calls across all static-argument selectors and malformed address words across the relevant argument positions. It does not yet exhaust every one-byte-short boundary or compare all observable behavior against an independent Solidity reference.
+The CI-verified regression suite tests selector-only calls and one-byte-short payloads across all static-argument selectors, malformed address words across relevant argument positions, and trailing calldata. A minimal Solidity contract serves as an independent ABI-decoder oracle; the tests compare success/revert behavior and return bytes for these raw-calldata cases. The oracle models ABI decoding only, not token state transitions.
 
 ## Remaining test matrix
 
