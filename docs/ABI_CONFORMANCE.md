@@ -41,7 +41,7 @@ Do not assume the Solidity reference is itself the protocol specification. Where
 
 Implemented controls are verified by the current CI run, but complete ABI conformance remains open until:
 
-1. Expand behavioral differential tests to every revert path and zero/max boundaries; current differential failure coverage has two representative cases.
+1. Expand behavioral differential tests to every revert path and zero/max boundaries; current differential failure coverage has six representative cases, including arithmetic overflow and state rollback.
 2. The committed creation bytecode is regenerated from the pinned compiler and `make verify-bytecode` passes from a clean checkout.
 3. All ABI claims are scoped to the exact compiler, EVM target, and reference behavior used. Successful-path event coverage includes Transfer, Approval, and OwnershipTransferred.
 
