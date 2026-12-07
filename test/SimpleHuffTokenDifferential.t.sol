@@ -307,6 +307,68 @@ contract SimpleHuffTokenDifferentialTest is Test {
         );
     }
 
+    function test_revertParity_zeroAddressGuards() public {
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.approve.selector, address(0), 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.transfer.selector, address(0), 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.transferFrom.selector, address(0), BOB, 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.transferFrom.selector, ALICE, address(0), 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.mint.selector, address(0), 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.burnFrom.selector, address(0), 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.transferOwnership.selector, address(0)),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(
+                IHuffToken.permit.selector,
+                address(0),
+                BOB,
+                1,
+                block.timestamp + 1 days,
+                uint8(27),
+                bytes32(0),
+                bytes32(0)
+            ),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(
+                IHuffToken.permit.selector,
+                ALICE,
+                address(0),
+                1,
+                block.timestamp + 1 days,
+                uint8(27),
+                bytes32(0),
+                bytes32(0)
+            ),
+            address(this)
+        );
+
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "zero-address failures changed supply");
+        assertEq(huff.owner(), referenceToken.owner(), "zero-address failures changed owner");
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "zero-address failures changed Alice");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "zero-address failures changed Bob");
+    }
+
     function test_revertParity_unauthorizedMint() public {
         bytes memory callData = abi.encodeWithSelector(IHuffToken.mint.selector, BOB, 1);
         _assertCallFailsAndLogsMatch(callData, ALICE);
