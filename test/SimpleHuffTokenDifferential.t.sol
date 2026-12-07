@@ -380,6 +380,31 @@ contract SimpleHuffTokenDifferentialTest is Test {
         );
     }
 
+    function test_revertParity_insufficientTransferFromAllowanceAndUnauthorizedOwnership() public {
+        huff.mint(ALICE, 1);
+        referenceToken.mint(ALICE, 1);
+
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.transferFrom.selector, ALICE, BOB, 1),
+            address(this)
+        );
+        _assertCallFailsAndLogsMatch(
+            abi.encodeWithSelector(IHuffToken.transferOwnership.selector, BOB),
+            ALICE
+        );
+
+        assertEq(huff.balanceOf(ALICE), referenceToken.balanceOf(ALICE), "failed calls changed Alice balance");
+        assertEq(huff.balanceOf(BOB), referenceToken.balanceOf(BOB), "failed calls credited Bob");
+        assertEq(huff.allowance(ALICE, address(this)), 0, "failed transferFrom changed allowance");
+        assertEq(
+            huff.allowance(ALICE, address(this)),
+            referenceToken.allowance(ALICE, address(this)),
+            "failed transferFrom allowance mismatch"
+        );
+        assertEq(huff.owner(), referenceToken.owner(), "unauthorized ownership call changed owner");
+        assertEq(huff.totalSupply(), referenceToken.totalSupply(), "failed calls changed supply");
+    }
+
     function test_revertParity_zeroAddressGuards() public {
         _assertCallFailsAndLogsMatch(
             abi.encodeWithSelector(IHuffToken.approve.selector, address(0), 1),
