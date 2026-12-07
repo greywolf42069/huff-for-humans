@@ -20,6 +20,7 @@
 // ========== Events ==========
 #define constant TRANSFER_TOPIC = 0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef
 #define constant APPROVAL_TOPIC = 0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925
+#define constant OWNERSHIP_TRANSFERRED_TOPIC = 0x8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0
 
 // ========== Function signatures ==========
 #define function totalSupply() view returns (uint256)
@@ -319,9 +320,8 @@
         [TRANSFER_TOPIC]               // [topic, 0, to]
         0x20 0x00                      // [0x00, 0x20, topic, 0, to]
         log3
-
-        0x01 0x00 mstore
-        0x20 0x00 return
+        // mint() is declared returns (); successful calls return no data.
+        stop
 
     mint_fail:
         REVERT_WITH_REASON(0x4d696e74206661696c6564000000000000000000000000000000000000000000)
@@ -412,12 +412,18 @@
         0x24 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         [OWNER_SLOT] sload caller eq iszero own_fail jumpi
-        0x04 calldataload              // [newOwner]
+        [OWNER_SLOT] sload               // [oldOwner]
+        0x04 calldataload                // [newOwner, oldOwner]
         dup1 iszero own_fail jumpi
-        [OWNER_SLOT] sstore
+        dup1 [OWNER_SLOT] sstore        // persist newOwner; retain [newOwner, oldOwner]
 
-        0x01 0x00 mstore
-        0x20 0x00 return
+        // OwnershipTransferred(oldOwner, newOwner), with no event data.
+        swap1
+        [OWNERSHIP_TRANSFERRED_TOPIC]
+        0x00 0x00 log3
+
+        // transferOwnership() is declared returns (); return empty data.
+        stop
 
     own_fail:
         REVERT_WITH_REASON(0x4f6e6c79206f776e657200000000000000000000000000000000000000000000)
