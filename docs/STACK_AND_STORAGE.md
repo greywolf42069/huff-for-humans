@@ -28,6 +28,30 @@ Postcondition: `[keccak256(a || b)]`.
 
 The order is significant. Reversing the two words changes the hash and therefore the storage key.
 
+
+## Macro and dispatcher contracts
+
+| Macro / entry point | Declared effect | Operational contract |
+|---|---|---|
+| `HASH_PAIR()` | `takes(2) returns(1)` | Consumes `[a,b]`, returns `[keccak256(a || b)]`. |
+| `BUILD_DOMAIN_SEPARATOR()` | `takes(0) returns(1)` | Preserves any caller stack beneath its result; pushes the domain hash for the current `CHAINID`. |
+| `REVERT_WITH_REASON(reason)` | `takes(0) returns(0)` | Writes one 32-byte reason word at memory offset zero and terminates with `REVERT(0, 0x20)`. |
+| `MAIN()` | `takes(0) returns(0)` | Rejects value and short selectors, then dispatches. The selector remains beneath handler temporaries after a successful jump; each handler terminates through `RETURN`, `STOP`, or `REVERT`. |
+| `CONSTRUCTOR()` | `takes(0) returns(0)` | Initializes owner, domain cache, and cached chain ID; deployment code returns the runtime. |
+
+The EVM does not require the operand stack to be empty when a frame terminates. Therefore, the dispatcher’s retained selector and temporary values left beneath a handler's active operands are acceptable only because every handler terminates the frame and never returns to shared dispatch code. A future refactor that adds internal calls or shared continuations must re-derive these stack contracts rather than assuming a clean stack at each label.
+
+### Opcode-order checklist
+
+- `MSTORE`: top item is the offset; next item is the value.
+- `SSTORE`: top item is the key; next item is the value.
+- `SLOAD`: consumes the top item as the key and pushes the loaded value.
+- `JUMPI`: consumes the destination first and the condition second. Huff source commonly pushes the label after the condition, so visually inspect the resulting stack order.
+- `LT`: compares the top item against the next item. For the overflow guard, the stack is arranged so the comparison is `newValue < addend`.
+- `SHA3`: consumes offset then size from the top-first stack and hashes that memory slice.
+
+The table is a manual contract, not a machine-checked proof. The remaining audit pass should trace every handler label and every conditional edge with a concrete stack snapshot, including revert branches and the shared selector beneath handler operands.
+
 ## Solidity mapping slot derivation
 
 For a mapping declared at storage slot `p`:
