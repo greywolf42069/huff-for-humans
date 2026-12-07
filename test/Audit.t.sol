@@ -590,4 +590,29 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(abi.decode(result, (uint256)), 0);
     }
 
+    function test_storage_allowanceMatchesSolidityNestedMappingFormula() public {
+        address spenderAddress = address(0xB0B);
+        uint256 amount = 777;
+        token.approve(spenderAddress, amount);
+
+        bytes32 ownerSlot = keccak256(abi.encode(address(this), uint256(2)));
+        bytes32 expectedAllowanceSlot = keccak256(abi.encode(spenderAddress, ownerSlot));
+        assertEq(
+            uint256(vm.load(address(token), expectedAllowanceSlot)),
+            amount,
+            "allowance is not stored at Solidity's nested mapping slot"
+        );
+    }
+
+    function test_storage_balanceMatchesSolidityMappingFormula() public {
+        uint256 amount = 123;
+        token.mint(address(this), amount);
+        bytes32 expectedBalanceSlot = keccak256(abi.encode(address(this), uint256(1)));
+        assertEq(
+            uint256(vm.load(address(token), expectedBalanceSlot)),
+            amount,
+            "balance is not stored at Solidity's mapping slot"
+        );
+    }
+
 }
