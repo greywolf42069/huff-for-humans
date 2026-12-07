@@ -22,6 +22,11 @@ The current suite covers selector-only and one-byte-short inputs for all static-
 - Compare state transitions and emitted logs against an independent Solidity behavioral reference, not only ABI decoding.
 - Add a systematic boundary table for zero, one, maximum, and maximum-adjacent values for every integer argument.
 
+
+## Revert-data format
+
+The `REVERT_WITH_REASON` macro writes a single 32-byte reason word at memory offset zero and reverts with exactly 32 bytes of data. This is **not** Solidity's standard `Error(string)` ABI encoding. Integrations must not assume the revert payload can be decoded as a dynamic string. Current differential tests compare success/revert behavior and do not require revert bytes to match the Solidity reference.
+
 ## Reference oracle
 
 Extend the existing differential harness to cover the remaining state transitions and adversarial cases. The current behavioral reference is compiled with the pinned solc version. For each covered operation, call both implementations with the appropriate independently constructed calldata and compare:
