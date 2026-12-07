@@ -47,6 +47,9 @@ This permits direct storage-slot comparison and gives an independent compiler-de
 | `test_revertParity_transferRecipientBalanceOverflow` | Transfer credit overflows recipient balance | Revert parity, no logs, sender debit rolled back |
 | `test_revertParity_transferFromRecipientOverflow` | transferFrom credit overflows recipient balance | Revert parity, no logs, source debit and allowance decrement rolled back |
 | `test_revertParity_permitNonceOverflow` | Permit nonce is max uint256 | Revert parity, no logs, nonce remains max for both contracts |
+| `test_revertParity_zeroAddressGuards` | Zero owner/spender/recipient/source across guarded methods | Revert parity, no logs, supply/owner/balances unchanged |
+| `test_revertParity_insufficientTransferAndBurnPaths` | Empty-balance transfer/burn; burnFrom allowance and balance failures | Revert parity, no logs, allowance decrement rolled back |
+| `test_revertParity_permitExpiredAndInvalidSignature` | Expired permit and invalid ECDSA signature | Revert parity, no logs, nonce and allowance unchanged |
 
 Permit signatures are generated separately for each contract address. This is required: EIP-712 binds the verifying contract into the domain separator, so a signature valid for the Huff deployment must not be reused for the Solidity reference deployment.
 
