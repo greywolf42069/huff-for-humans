@@ -6,7 +6,7 @@ Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 Method: manual review of the Huff/EVM logic (stack-effect tracing of every macro and
 branch), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
-the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 108 tests passing at source commit `3a8d3e6285fc46f93baed0b2702a021a70047008` after ABI, arithmetic, nested mapping, and chain-ID domain corrections.
+the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 109 tests passing at source commit `fd3685a179740e4166ce1bb2cead14a9bc0d6215` after ABI, arithmetic, nested mapping, and chain-ID domain corrections.
 
 ---
 
