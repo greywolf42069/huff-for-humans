@@ -32,7 +32,7 @@ The owner is trusted with mint authority in the current design. Owner compromise
 
 The reviewed Huff source contains one external call site: `STATICCALL` to precompile address `0x01` for ECDSA recovery in `permit`. No source instruction uses `CALL`, `DELEGATECALL`, `CALLCODE`, `CREATE`, `CREATE2`, or `SELFDESTRUCT`. This narrows the reentrancy and arbitrary-code-execution surface, but does not replace checking the exact precompile input/output memory layout and failure handling.
 
-There is no fallback or receive handler. Ordinary calls with nonzero `msg.value` revert; ETH forced into the account by EVM mechanisms cannot be withdrawn by this contract.
+There is no fallback or receive handler. The constructor and ordinary runtime calls reject nonzero `msg.value`; ETH forced into the account by EVM mechanisms cannot be withdrawn by this contract.
 
 ## Security goals
 
