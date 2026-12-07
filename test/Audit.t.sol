@@ -342,15 +342,55 @@ contract SimpleHuffTokenAuditTest is Test {
 
     // ── mint arithmetic must not wrap balances or total supply ─────────────
     function test_mint_totalSupplyOverflow_revertsAtomically() public {
-        token.mint(owner, type(uint256).max);
+        vm.store(address(token), bytes32(uint256(0)), bytes32(type(uint256).max));
         assertEq(token.totalSupply(), type(uint256).max);
-        assertEq(token.balanceOf(owner), type(uint256).max);
 
         vm.expectRevert();
-        token.mint(owner, 1);
+        token.mint(address(0xCAFE), 1);
 
         assertEq(token.totalSupply(), type(uint256).max, "supply changed after overflow");
-        assertEq(token.balanceOf(owner), type(uint256).max, "balance changed after overflow");
+        assertEq(token.balanceOf(address(0xCAFE)), 0, "balance changed after overflow");
+    }
+
+    function test_mint_balanceOverflow_revertsAtomically() public {
+        bytes32 balanceSlot = keccak256(abi.encode(address(0xCAFE), uint256(1)));
+        vm.store(address(token), balanceSlot, bytes32(type(uint256).max));
+
+        vm.expectRevert();
+        token.mint(address(0xCAFE), 1);
+
+        assertEq(token.totalSupply(), 0);
+        assertEq(token.balanceOf(address(0xCAFE)), type(uint256).max);
+    }
+
+    function test_transfer_recipientOverflow_revertsAtomically() public {
+        address recipient = address(0xCAFE);
+        token.mint(address(this), 1);
+        bytes32 recipientSlot = keccak256(abi.encode(recipient, uint256(1)));
+        vm.store(address(token), recipientSlot, bytes32(type(uint256).max));
+
+        vm.expectRevert();
+        token.transfer(recipient, 1);
+
+        assertEq(token.balanceOf(address(this)), 1);
+        assertEq(token.balanceOf(recipient), type(uint256).max);
+    }
+
+    function test_transferFrom_recipientOverflow_revertsAtomically() public {
+        address recipient = address(0xCAFE);
+        token.mint(owner, 1);
+        vm.prank(owner);
+        token.approve(spender, 1);
+        bytes32 recipientSlot = keccak256(abi.encode(recipient, uint256(1)));
+        vm.store(address(token), recipientSlot, bytes32(type(uint256).max));
+
+        vm.prank(spender);
+        vm.expectRevert();
+        token.transferFrom(owner, recipient, 1);
+
+        assertEq(token.balanceOf(owner), 1);
+        assertEq(token.balanceOf(recipient), type(uint256).max);
+        assertEq(token.allowance(owner, spender), 1);
     }
 
     // ── conservation under transferFrom fuzzing ─────────────────────────────
