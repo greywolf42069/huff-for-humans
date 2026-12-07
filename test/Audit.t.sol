@@ -530,4 +530,21 @@ contract SimpleHuffTokenAuditTest is Test {
         );
     }
 
+    function test_permit_nonceOverflow_revertsWithoutWrap() public {
+        bytes32 nonceSlot = keccak256(abi.encode(owner, uint256(4)));
+        vm.store(address(token), nonceSlot, bytes32(type(uint256).max));
+        assertEq(token.nonces(owner), type(uint256).max);
+
+        uint256 value = 7;
+        uint256 deadline = block.timestamp + 1 hours;
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(
+            OWNER_PK,
+            _digest(owner, spender, value, type(uint256).max, deadline)
+        );
+
+        vm.expectRevert();
+        token.permit(owner, spender, value, deadline, v, r, sigS);
+        assertEq(token.nonces(owner), type(uint256).max, "nonce wrapped after failure");
+    }
+
 }
