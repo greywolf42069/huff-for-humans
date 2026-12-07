@@ -43,7 +43,6 @@ CI verified 108 tests passing at source commit `3a8d3e6285fc46f93baed0b2702a021a
 - Complete a separate opcode-level stack-effect and control-flow audit for every macro.
 - Expand Solidity differential testing from ABI decoding to state transitions, return data, and emitted logs.
 - Validate chain-ID transitions against real fork scenarios and the target chain's replay-protection policy.
-- Pin GitHub Actions to immutable commit SHAs, including the Foundry toolchain action.
 - Add reproducible gas benchmarks before making efficiency claims.
 
 ## Change policy
