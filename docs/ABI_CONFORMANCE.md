@@ -12,7 +12,7 @@ The dispatcher checks for a complete four-byte selector. Every handler with stat
 
 These checks were introduced after reproducing two concrete defects: a truncated `burn(uint256)` call could be interpreted as a zero amount, and a non-canonical `balanceOf(address)` word was accepted. The initial patch used reversed comparison predicates and caused broad test failures; the corrected predicates were then verified by CI. This history is retained because it demonstrates why stack-level and regression validation matter.
 
-The CI-verified regression suite tests selector-only calls and one-byte-short payloads across all static-argument selectors, malformed address words across relevant argument positions, a dirty upper-bit `uint8` permit `v`, and trailing calldata on `balanceOf`. A minimal Solidity contract serves as an independent ABI-decoder oracle; the tests compare success/revert behavior and return bytes for these raw-calldata cases. The oracle models ABI decoding only, not token state transitions.
+The CI-verified regression suite tests selector-only calls and one-byte-short payloads across all static-argument selectors, malformed address words across relevant argument positions, a dirty upper-bit `uint8` permit `v`, and trailing calldata on `balanceOf`. A minimal Solidity ABI-decoder contract serves as an independent raw-calldata oracle; tests compare success/revert behavior and return bytes. A separate Solidity behavioral reference mirrors the documented storage layout and independently implements token transitions. Five differential tests cover transfer, transferFrom, burnFrom, permit, and owner transfer/mint, comparing state and relevant logs as well as return behavior.
 
 ## Remaining test matrix
 
@@ -24,7 +24,7 @@ The current suite covers selector-only and one-byte-short inputs for all static-
 
 ## Reference oracle
 
-Extend the existing minimal Solidity ABI-decoder oracle into a behavioral reference contract using the pinned solc version. Call both implementations with identical raw calldata and compare:
+Extend the existing differential harness to cover the remaining state transitions and adversarial cases. The current behavioral reference is compiled with the pinned solc version. For each covered operation, call both implementations with the appropriate independently constructed calldata and compare:
 
 - success versus revert;
 - return-data bytes;
@@ -37,8 +37,8 @@ Do not assume the Solidity reference is itself the protocol specification. Where
 
 Implemented controls are verified by the current CI run, but complete ABI conformance remains open until:
 
-1. Every selector has trailing-data tests in addition to the current selector-only, one-byte-short, and normal exact-length functional coverage.
-2. A Solidity behavioral reference is compared for return bytes, logs, and observable state transitions.
+1. Add trailing-data tests for every selector; current trailing-data differential coverage is limited to `balanceOf`.
+2. Expand behavioral differential tests to all functions, including revert paths, zero/max boundaries, full event coverage, and storage state.
 3. The committed creation bytecode is regenerated from the pinned compiler and `make verify-bytecode` passes from a clean checkout.
 4. All ABI claims are scoped to the exact compiler, EVM target, and reference behavior used.
 
