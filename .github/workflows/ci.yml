@@ -50,7 +50,7 @@ jobs:
         run: make stack-check
 
       - name: Mutation-test the stack analyzer
-        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+        run: make stack-check-test
 
       - name: Run test suite against committed bytecode
         run: make test
