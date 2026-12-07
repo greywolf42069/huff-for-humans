@@ -167,6 +167,7 @@
         // add to recipient
         dup2 [BALANCE_SLOT] swap1 HASH_PAIR()  // [to_slot, amount, to]
         dup2 dup2 sload add           // [new_to_bal, to_slot, amount, to]
+        dup3 dup2 lt transfer_fail jumpi // reject recipient balance overflow
         swap1 sstore                   // [amount, to]
 
         // event Transfer(caller, to, amount)
@@ -254,6 +255,7 @@
         // to balance
         dup2 [BALANCE_SLOT] swap1 HASH_PAIR()  // [to_slot, amount, to, from]
         dup2 dup2 sload add           // [new_to_bal, to_slot, amount, to, from]
+        dup3 dup2 lt tf_fail jumpi       // reject recipient balance overflow
         swap1 sstore                   // [amount, to, from]
 
         // event Transfer(from, to, amount)
@@ -282,10 +284,12 @@
         // balance[to] += amount
         dup2 [BALANCE_SLOT] swap1 HASH_PAIR()  // [to_slot, amount, to]
         dup2 dup2 sload add           // [new_bal, to_slot, amount, to]
+        dup3 dup2 lt mint_fail jumpi     // reject balance overflow
         swap1 sstore                   // [amount, to]
 
         // totalSupply += amount
         dup1 [TOTAL_SUPPLY_SLOT] sload add
+        dup2 dup2 lt mint_fail jumpi    // reject totalSupply overflow
         [TOTAL_SUPPLY_SLOT] sstore     // [amount, to]
 
         // event Transfer(0, to, amount)
