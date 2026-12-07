@@ -783,7 +783,7 @@ contract SimpleHuffTokenAuditTest is Test {
                 deadline
             )
         );
-        bytes32 oldChainDigest = keccak256(abi.encodePacked("\\x19\\x01", originalDomain, structHash));
+        bytes32 oldChainDigest = keccak256(abi.encodePacked("\x19\x01", originalDomain, structHash));
         (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(OWNER_PK, oldChainDigest);
 
         vm.chainId(originalChainId + 1);
