@@ -12,14 +12,13 @@ The dispatcher checks for a complete four-byte selector. Every handler with stat
 
 These checks were introduced after reproducing two concrete defects: a truncated `burn(uint256)` call could be interpreted as a zero amount, and a non-canonical `balanceOf(address)` word was accepted. The initial patch used reversed comparison predicates and caused broad test failures; the corrected predicates were then verified by CI. This history is retained because it demonstrates why stack-level and regression validation matter.
 
-The CI-verified regression suite tests selector-only calls and one-byte-short payloads across all static-argument selectors, malformed address words across relevant argument positions, a dirty upper-bit `uint8` permit `v`, and trailing calldata on `balanceOf`. A minimal Solidity ABI-decoder contract serves as an independent raw-calldata oracle; tests compare success/revert behavior and return bytes. A separate Solidity behavioral reference mirrors the documented storage layout and independently implements token transitions. Eight differential tests now cover approve, mint, transfer, transferFrom, burn, burnFrom, permit, and ownership transfer followed by owner mint. They compare successful return bytes, state, and every event type emitted by the current implementation.
+The CI-verified regression suite tests selector-only calls and one-byte-short payloads across all static-argument selectors, malformed address words across relevant argument positions, a dirty upper-bit `uint8` permit `v`, and a trailing 32-byte word across all 17 dispatched selectors. A minimal Solidity ABI-decoder contract serves as an independent raw-calldata oracle; tests compare success/revert behavior and return bytes. A separate Solidity behavioral reference mirrors the documented storage layout and independently implements token transitions. Eight differential tests now cover approve, mint, transfer, transferFrom, burn, burnFrom, permit, and ownership transfer followed by owner mint. They compare successful return bytes, state, and every event type emitted by the current implementation.
 
 ## Remaining test matrix
 
 The current suite covers selector-only and one-byte-short inputs for all static-argument selectors; normal functional tests exercise canonical exact-length calls. It also covers dirty address words at relevant positions, a dirty `uint8` permit `v`, and trailing calldata on `balanceOf`. Remaining coverage work:
 
-- Add trailing-calldata differential cases for every selector, not only `balanceOf`.
-- Add differential comparisons for all revert branches and state-preservation guarantees.
+- Expand differential comparisons beyond the two representative revert/state-rollback cases to every failure branch.
 - Add a systematic boundary table for zero, one, maximum, and maximum-adjacent values for every integer argument.
 
 
