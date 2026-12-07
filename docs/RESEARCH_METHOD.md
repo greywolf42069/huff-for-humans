@@ -92,12 +92,12 @@ This is an educational and self-audit repository, not a third-party security cer
 
 ## Latest verified CI snapshot
 
-- Source commit: `3a8d3e6285fc46f93baed0b2702a021a70047008`
+- Source commit: `fd3685a179740e4166ce1bb2cead14a9bc0d6215`
 - Huff compiler: `huffc 0.3.2` from release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418`.
 - Compiler archive SHA-256: `5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3`.
 - Foundry: `1.10.1`, installed through a full-commit-pinned toolchain action.
 - GitHub Actions: checkout, Foundry toolchain, and artifact upload are pinned to immutable commit SHAs.
-- Test suites: 4 debug + 36 audit + 68 functional/fuzz = 108 passed, 0 failed, 0 skipped.
+- Test suites: 4 debug + 36 audit + 68 functional/fuzz = 109 passed, 0 failed, 0 skipped.
 - Deployed runtime: 2,787 bytes.
 - Build: CI compiled the Huff source and tested the freshly generated `bytecode.txt` artifact. Independent `vm.load` tests verified canonical Solidity nested mapping slots after `approve` and `permit`; raw ABI boundary tests were differentially checked against a Solidity ABI-decoder oracle; chain-ID-change tests verified current EIP-712 domain separation.
 
