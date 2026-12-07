@@ -9,7 +9,7 @@ The compiler and test harness are part of the trusted build process. The contrac
 ## Assets
 
 - Correct token balances and total supply.
-- Correct allowance and permit nonce state.
+- Correct allowance and permit nonce state, including canonical Solidity-compatible nested mapping slots.
 - Integrity of the owner authority.
 - Correct EIP-712 domain separation and signature-to-owner binding.
 - Correct event topics and event data used by off-chain indexers.
@@ -53,6 +53,7 @@ The current CI-verified source checks minimum calldata lengths for every static-
 Remaining work:
 
 - Differentially compare raw calldata behavior, return data, logs, and state against an independent Solidity ABI reference.
+- Keep independent storage-slot derivations for all mappings; current direct checks cover balances, allowances written by `approve` and `permit`, and permit nonces.
 - Test one-byte-short and exact-length boundaries for every selector, plus trailing calldata behavior.
 - Complete an independent stack-effect review of every macro and every conditional branch.
 - Verify all return values, revert conditions, and event encodings against the intended interface.
