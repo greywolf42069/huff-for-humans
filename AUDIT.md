@@ -192,7 +192,7 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 **Fix:** both void handlers now terminate with STOP and return empty data. transferOwnership also emits OwnershipTransferred(previousOwner, newOwner) with the standard indexed-topic layout.
 
-**Regression evidence:** the Solidity behavioral reference already models the ownership event and void return behavior. Differential tests now compare exact successful return bytes and logs for approve, mint, burn, transfer, transferFrom, burnFrom, permit, and ownership transfer. The 131-test CI run passes with committed-bytecode verification, the structural stack/control-flow checker, and five analyzer mutation tests.
+**Regression evidence:** the Solidity behavioral reference already models the ownership event and void return behavior. Differential tests now compare exact successful return bytes and logs for approve, mint, burn, transfer, transferFrom, burnFrom, permit, and ownership transfer. The 131-test CI run passes with committed-bytecode verification, the structural stack/control-flow checker, and seven analyzer mutation tests.
 
 EIP-712 domain separation still depends on chain-ID uniqueness: two forks that retain the same chain ID and verifying-contract address are indistinguishable to the domain separator.
 
