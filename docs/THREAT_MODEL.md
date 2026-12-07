@@ -31,7 +31,7 @@ The owner is trusted with mint authority in the current design. Owner compromise
 
 1. A caller cannot debit another account without the required allowance or owner authority.
 2. A failed operation leaves no partial state transition.
-3. Transfers conserve total supply; burns reduce it; mints increase it, subject to the explicitly documented arithmetic policy.
+3. Transfers conserve total supply; burns reduce it; mints increase it; checked additions reject uint256 overflow.
 4. A permit signature is bound to owner, spender, value, nonce, deadline, chain ID, and verifying contract.
 5. A permit cannot be successfully replayed after its nonce has been consumed.
 6. Events accurately describe the state transition and use canonical indexed argument ordering.
@@ -40,21 +40,23 @@ The owner is trusted with mint authority in the current design. Owner compromise
 
 ## Trust assumptions and limitations
 
-- The owner is trusted not to abuse mint authority. The current unchecked arithmetic means owner-controlled minting can wrap uint256 balances and total supply; this is a material design limitation, not a property to conceal.
+- The owner is trusted with mint authority and can increase supply arbitrarily within uint256 limits. Mint balance and supply additions now reject overflow; transfer credits and permit nonce increments also have explicit overflow guards.
 - EIP-712 domain separator is cached at deployment. A chain-ID change can make it stale unless the implementation is changed to recompute or otherwise handle the fork.
 - Permit currently uses the EVM `ecrecover` precompile. Contract-wallet (EIP-1271) signatures are outside the current feature set.
 - The test harness, compiler binary, dependency revisions, and CI artifact sources must be pinned for reproducible results.
 - This model does not cover compiler vulnerabilities, consensus failures, malicious RPC infrastructure, or economic token design.
 
-## Current audit questions
+## Verified controls and remaining audit questions
 
-These are explicit work items, not claims that the behavior has already been fixed:
+The current CI-verified source checks minimum calldata lengths for every static-argument handler and rejects address words with nonzero upper 96 bits. Regression coverage includes selector-only calls and malformed address words across the dispatched interface. Arithmetic tests cover mint overflow and permit nonce overflow. These tests establish the exercised cases, not universal formal correctness.
 
-- Does each selector enforce the minimum calldata length required by its ABI arguments?
-- Are address arguments rejected when their upper 96 bits are nonzero, matching Solidity ABI decoder behavior?
-- Are all return values, revert conditions, and event encodings consistent with the published interface?
-- Does every macro's declared stack effect match every control-flow path?
-- Are arithmetic overflow policies intentional, tested, and accurately represented in the public interface?
-- Does CI install the exact compiler release whose version is claimed, rather than a moving nightly artifact?
+Remaining work:
+
+- Differentially compare raw calldata behavior, return data, logs, and state against an independent Solidity ABI reference.
+- Test one-byte-short and exact-length boundaries for every selector, plus trailing calldata behavior.
+- Complete an independent stack-effect review of every macro and every conditional branch.
+- Verify all return values, revert conditions, and event encodings against the intended interface.
+- Pin the compiler asset by checksum and pin GitHub Actions to immutable commit SHAs.
+- Assess cached EIP-712 domain behavior across chain-ID changes.
 
 See [ABI conformance](./ABI_CONFORMANCE.md) and [research method](./RESEARCH_METHOD.md).
