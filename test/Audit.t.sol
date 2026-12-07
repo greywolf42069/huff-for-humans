@@ -754,4 +754,42 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(token.allowance(owner, spender), value);
     }
 
+    function test_permit_oldChainSignatureRejectedAfterChainIdChange() public {
+        uint256 originalChainId = block.chainid;
+        uint256 value = 99;
+        uint256 deadline = block.timestamp + 1 hours;
+        uint256 nonce = token.nonces(owner);
+
+        bytes32 originalDomain = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                originalChainId,
+                address(token)
+            )
+        );
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256(
+                    "Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"
+                ),
+                owner,
+                spender,
+                value,
+                nonce,
+                deadline
+            )
+        );
+        bytes32 oldChainDigest = keccak256(abi.encodePacked("\\x19\\x01", originalDomain, structHash));
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(OWNER_PK, oldChainDigest);
+
+        vm.chainId(originalChainId + 1);
+        vm.expectRevert();
+        token.permit(owner, spender, value, deadline, v, r, sigS);
+        assertEq(token.nonces(owner), nonce, "old-chain signature consumed nonce");
+    }
+
 }
