@@ -130,7 +130,6 @@
         0x44 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_allowance:
         0x04 calldataload [ALLOWANCE_SLOT] swap1 HASH_PAIR()
         0x24 calldataload swap1 HASH_PAIR() sload
         0x00 mstore
@@ -139,7 +138,6 @@
     do_nonces:
         0x24 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_nonces:
         0x04 calldataload [NONCE_SLOT] swap1 HASH_PAIR() sload
         0x00 mstore
         0x20 0x00 return
@@ -152,7 +150,6 @@
     do_transfer:
         0x44 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_transfer:
         pop                            // drop selector
         0x04 calldataload              // [to]
         dup1 iszero transfer_fail jumpi
@@ -190,7 +187,6 @@
     do_approve:
         0x44 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_approve:
         pop                            // drop selector
         0x04 calldataload              // [spender]
         dup1 iszero approve_fail jumpi
@@ -219,7 +215,6 @@
         0x64 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_transferFrom:
         pop                            // drop selector
         0x04 calldataload              // [from]
         dup1 iszero tf_fail jumpi
@@ -278,7 +273,6 @@
     do_mint:
         0x44 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_mint:
         [OWNER_SLOT] sload caller eq iszero mint_fail jumpi
 
         0x04 calldataload              // [to]
@@ -340,7 +334,6 @@
     do_burnFrom:
         0x44 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_burnFrom:
         pop
         0x04 calldataload              // [from]
         dup1 iszero bf_fail jumpi
@@ -393,7 +386,6 @@
     do_transferOwnership:
         0x24 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_transferOwnership:
         [OWNER_SLOT] sload caller eq iszero own_fail jumpi
         0x04 calldataload              // [newOwner]
         dup1 iszero own_fail jumpi
@@ -410,7 +402,6 @@
         0xe4 calldatasize lt shortCalldata jumpi
         0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
-    do_permit:
         0x04 calldataload              // [owner]
         dup1 iszero permit_fail jumpi
         0x24 calldataload              // [spender, owner]
