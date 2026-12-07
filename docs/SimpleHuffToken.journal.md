@@ -30,7 +30,7 @@ The ABI pass reproduced and fixed truncated `burn(uint256)` acceptance and non-c
 
 ## Alternatives and trade-offs
 
-- **Cached versus dynamic domain separator:** caching saves repeated hashing, but a chain-ID change can stale the value. The current implementation caches at deployment; this is a documented limitation.
+- **Cached versus dynamic domain separator:** slot `0x05` caches the deployment-chain domain and slot `0x06` records its chain ID. The getter reuses the cache only on a chain-ID match; `permit` always computes the current-chain domain.
 - **Unchecked versus checked arithmetic:** explicit overflow checks cost bytecode and gas. Mint balance/supply additions, transfer recipient credits, and permit nonce increments now reject wraparound. A controlled regression test sets the nonce slot to `uint256.max` and verifies permit reverts without wrapping.
 - **EOA versus contract-wallet permit:** the current precompile path supports ECDSA recovery, not EIP-1271 contract signatures.
 
@@ -42,7 +42,7 @@ CI verified 99 tests passing at source commit `d97e5a1b2931ab5f5db3bceac29f223fb
 
 - Complete one-byte-short/exact-length/trailing-data tests for every selector.
 - Add a Solidity raw-calldata differential oracle.
-- Decide whether the domain separator should be recomputed when chain ID changes.
+- Validate chain-ID transitions against real fork scenarios and ensure the target chain's replay-protection policy matches the EIP-712 domain behavior.
 - Add a SHA-256 pin for the Huff compiler asset and pin GitHub Actions to full commit SHAs.
 - Add an independent Solidity reference harness for raw-calldata differential tests.
 - Add reproducible gas benchmarks before making efficiency claims.
