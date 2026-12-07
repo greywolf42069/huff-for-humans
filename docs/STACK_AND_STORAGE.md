@@ -183,9 +183,10 @@ Run the same analysis used by CI:
 ```sh
 make verify-bytecode
 make stack-check
+make stack-check-test
 ```
 
-The checker is deliberately fail-closed for opcodes it does not model. Its current result for the committed artifact is a 2,814-byte runtime with 1,091 reachable instruction offsets and a maximum observed stack depth of 7. These are structural measurements, not a gas or security metric. The analyzer checks stack height and static control flow; it does not prove that arithmetic operands, memory contents, storage keys, or business invariants have the intended values.
+The checker is deliberately fail-closed for opcodes it does not model. Five Python mutation tests verify the committed artifact and ensure the analyzer rejects stack underflow, invalid jump destinations, and incompatible control-flow joins while allowing stack-independent revert sinks. Its current result for the committed artifact is a 2,814-byte runtime with 1,091 reachable instruction offsets and a maximum observed stack depth of 7. These are structural measurements, not a gas or security metric. The analyzer checks stack height and static control flow; it does not prove that arithmetic operands, memory contents, storage keys, or business invariants have the intended values.
 
 ## Verification evidence and limitations
 
