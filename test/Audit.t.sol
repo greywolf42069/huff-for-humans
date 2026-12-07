@@ -466,8 +466,10 @@ contract SimpleHuffTokenAuditTest is Test {
             IHuffToken.balanceOf.selector,
             bytes32(uint256(1) << 160)
         );
+        (bool oracleOk, ) = address(abiOracle).call(malformed);
         (bool ok, ) = address(token).call(malformed);
-        assertFalse(ok, "non-canonical address word must revert");
+        assertFalse(oracleOk, "Solidity ABI decoder accepted non-canonical address");
+        assertEq(ok, oracleOk, "Huff and Solidity ABI decoder disagree");
     }
 
     // burn(uint256) with no argument currently reads an implicit zero. The
