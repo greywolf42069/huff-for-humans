@@ -840,4 +840,18 @@ contract SimpleHuffTokenAuditTest is Test {
         );
     }
 
+    function test_constructorRejectsNonzeroCallValue() public {
+        bytes memory creationCode = vm.parseBytes(vm.readFile("bytecode.txt"));
+        vm.deal(address(this), 1 ether);
+        uint256 balanceBefore = address(this).balance;
+
+        address deployed;
+        assembly {
+            deployed := create(1, add(creationCode, 0x20), mload(creationCode))
+        }
+
+        assertEq(deployed, address(0), "nonpayable constructor accepted call value");
+        assertEq(address(this).balance, balanceBefore, "failed deployment consumed ETH");
+    }
+
 }
