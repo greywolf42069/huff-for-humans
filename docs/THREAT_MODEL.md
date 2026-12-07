@@ -27,6 +27,13 @@ The compiler and test harness are part of the trusted build process. The contrac
 
 The owner is trusted with mint authority in the current design. Owner compromise is therefore an authority compromise, not an unprivileged exploit.
 
+
+## External-call and opcode surface
+
+The reviewed Huff runtime contains one external call site: `STATICCALL` to precompile address `0x01` for ECDSA recovery in `permit`. The runtime does not contain `CALL`, `DELEGATECALL`, `CALLCODE`, `CREATE`, `CREATE2`, or `SELFDESTRUCT` instructions. This narrows the reentrancy and arbitrary-code-execution surface, but does not replace checking the exact precompile input/output memory layout and failure handling.
+
+There is no fallback or receive handler. Ordinary calls with nonzero `msg.value` revert; ETH forced into the account by EVM mechanisms cannot be withdrawn by this contract.
+
 ## Security goals
 
 1. A caller cannot debit another account without the required allowance or owner authority.
