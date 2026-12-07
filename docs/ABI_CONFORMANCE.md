@@ -6,15 +6,15 @@ A Huff dispatcher reads raw calldata. The EVM does not automatically apply Solid
 
 The existence of a selector match is not evidence that the calldata is a valid encoding of that function.
 
-## Initial source-review observations
+## Findings and implemented controls
 
-The current dispatcher checks that calldata contains at least four bytes before reading the selector. Individual handlers then use `CALLDATALOAD` at fixed offsets. The EVM specifies that bytes beyond the end of calldata are zero-filled for this operation.
+The dispatcher checks for a complete four-byte selector. Every handler with static arguments now checks its complete minimum calldata length before consuming those arguments. The implementation also rejects address words with nonzero upper 96 bits before using them as mapping keys, owners, recipients, or signature fields.
 
-Consequently, a selector followed by missing argument bytes can be interpreted as zero-valued arguments unless the handler performs an additional length check. This is a source-level observation; the exact externally observable behavior must be pinned with regression tests against the intended ABI reference.
+These checks were introduced after reproducing two concrete defects: a truncated `burn(uint256)` call could be interpreted as a zero amount, and a non-canonical `balanceOf(address)` word was accepted. The initial patch used reversed comparison predicates and caused broad test failures; the corrected predicates were then verified by CI. This history is retained because it demonstrates why stack-level and regression validation matter.
 
-Address arguments are also loaded as full 256-bit words. Solidity's ABI type `address` represents a 160-bit value; a strict decoder rejects a word with nonzero upper 96 bits. A raw Huff load does not itself perform that validation. This may cause malformed calldata to be treated differently from a Solidity implementation.
+The CI-verified regression suite now tests selector-only calls across all static-argument selectors and malformed address words across the relevant argument positions. It does not yet exhaust every one-byte-short boundary or compare all observable behavior against an independent Solidity reference.
 
-## Required test matrix
+## Remaining test matrix
 
 For every selector, derive the minimum calldata length from its static argument types and test:
 
@@ -41,12 +41,11 @@ Do not assume the Solidity reference is itself the protocol specification. Where
 
 ## Remediation criteria
 
-A fix is complete only when:
+Implemented controls are verified by the current CI run, but complete ABI conformance remains open until:
 
-1. Each handler checks its required calldata length before consuming arguments.
-2. Address words are validated as 160-bit values before they are used as mapping keys, compared, stored, or emitted.
-3. Regression tests cover every affected selector and boundary.
-4. The bytecode artifact is regenerated from the pinned compiler.
-5. The full suite and bytecode verification pass from a clean checkout.
+1. Every selector has one-byte-short, exact-length, and trailing-data tests.
+2. A minimal Solidity reference is called with identical raw calldata and compared for success/revert, return bytes, logs, and observable state.
+3. The committed creation bytecode is regenerated from the pinned compiler and `make verify-bytecode` passes from a clean checkout.
+4. All ABI claims are scoped to the exact compiler, EVM target, and reference behavior used.
 
-No implementation change is recorded as complete in this document until those criteria have been demonstrated.
+Do not describe the current regression set as a complete proof of ABI equivalence.
