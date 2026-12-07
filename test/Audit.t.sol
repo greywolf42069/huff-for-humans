@@ -333,15 +333,17 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(token.totalSupply(), 600e18);
     }
 
-    // ── arithmetic limit: totalSupply add wraps (owner-only, documented) ────
-    // This is NOT exploitable by users (mint is owner-gated) but pins the
-    // unchecked-math behavior so it is a conscious, documented property.
-    function test_mint_totalSupplyOverflowWraps() public {
+    // ── mint arithmetic must not wrap balances or total supply ─────────────
+    function test_mint_totalSupplyOverflow_revertsAtomically() public {
         token.mint(owner, type(uint256).max);
         assertEq(token.totalSupply(), type(uint256).max);
-        // Minting 1 more wraps to 0 — unchecked, owner-controlled.
+        assertEq(token.balanceOf(owner), type(uint256).max);
+
+        vm.expectRevert();
         token.mint(owner, 1);
-        assertEq(token.totalSupply(), 0, "expected documented wraparound");
+
+        assertEq(token.totalSupply(), type(uint256).max, "supply changed after overflow");
+        assertEq(token.balanceOf(owner), type(uint256).max, "balance changed after overflow");
     }
 
     // ── conservation under transferFrom fuzzing ─────────────────────────────
