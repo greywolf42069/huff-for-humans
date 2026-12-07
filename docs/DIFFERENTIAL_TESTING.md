@@ -29,11 +29,14 @@ This permits direct storage-slot comparison and gives an independent compiler-de
 
 | Test | Inputs | Compared observations |
 |---|---|---|
+| `testFuzz_approveParity` | Fuzzed allowance amount | Success/revert, return bytes, Approval log, stored allowance |
+| `testFuzz_mintParity` | Fuzzed amount and nonzero recipient | Success/revert, empty return data, Transfer log, supply and recipient balance |
+| `testFuzz_burnParity` | Fuzzed minted and burned amounts | Success/revert, empty return data, Transfer log, supply and holder balance |
 | `testFuzz_transferParity` | Fuzzed mint amount, transfer amount, recipient | Success/revert, return bytes, Transfer log topics/data, supply, sender and recipient balances |
 | `testFuzz_transferFromAllowanceParity` | Fuzzed mint, approved, and spent amounts | Approve/transferFrom result, Transfer log, supply, balances, remaining allowance |
 | `testFuzz_burnFromParity` | Fuzzed mint and burn amounts | Success/revert, Transfer log, supply, balance, remaining allowance |
 | `test_permitParity` | Fixed ECDSA key, independently signed digests | Success/revert, Approval log, nonce, allowance |
-| `test_transferOwnershipAndOwnerMintParity` | Ownership handoff and subsequent mint | Owner, supply, recipient balance |
+| `test_transferOwnershipAndOwnerMintParity` | Ownership handoff and subsequent owner mint | Empty return data, OwnershipTransferred and Transfer logs, owner, supply, recipient balance |
 
 Permit signatures are generated separately for each contract address. This is required: EIP-712 binds the verifying contract into the domain separator, so a signature valid for the Huff deployment must not be reused for the Solidity reference deployment.
 
@@ -42,9 +45,9 @@ The fuzz runner is configured for 256 runs. The exact toolchain and submodule re
 ## What is not yet proven
 
 - The Solidity reference is independently written but is not a formal specification. A shared misunderstanding of ERC-20 or EIP-2612 semantics can still exist in both implementations.
-- Differential tests currently cover selected high-value flows, not every selector or every revert branch.
+- Differential tests cover every state-changing function's successful path, but do not yet compare every revert branch or every malformed calldata variant.
 - Trailing-calldata behavior is compared for `balanceOf`, not every selector.
-- Event comparison covers the tested transfer, transferFrom, burnFrom, and permit flows; all event-producing paths still need systematic coverage.
+- Successful-path event comparison now covers every event-producing function: Transfer, Approval, and OwnershipTransferred.
 - Revert data is not required to match byte-for-byte. The primary comparison is success/revert and resulting state.
 - This is regression evidence, not formal verification or an independent third-party audit.
 
