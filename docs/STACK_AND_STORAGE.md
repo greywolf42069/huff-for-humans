@@ -81,7 +81,7 @@ The tests exercise mint overflow at `uint256.max` and nonce overflow by writing 
 
 ## Permit memory layout
 
-The permit path constructs the EIP-712 digest as:
+The permit path constructs the EIP-712 digest using the current `CHAINID`, rebuilding the domain separator rather than trusting the deployment cache. The domain cache at slot `0x05` is paired with the chain ID at slot `0x06`; the public getter reuses it only when the chain ID still matches. The digest is:
 
 ```text
 keccak256(0x1901 || domainSeparator || structHash)
@@ -93,6 +93,6 @@ The independent test reconstructs the domain separator and struct hash from the 
 
 ## Verification evidence and limitations
 
-The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. CI verified 103 tests passing at source commit `2ba65c74de9f8f928c623a34d190917eda686790`, including direct `vm.load` assertions for `approve` and `permit` mapping writes. The committed bytecode is being synchronized to that tested source.
+The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. CI verified 108 tests passing at source commit `3a8d3e6285fc46f93baed0b2702a021a70047008`, including direct `vm.load` assertions for `approve` and `permit` mapping writes, Solidity ABI-decoder differential tests, and chain-ID-change permit tests. The current branch CI is verifying the committed bytecode against this source.
 
 This is a manual opcode-level audit plus regression testing, not formal verification. A future improvement is a machine-checked stack-effect/control-flow analysis and differential execution against a separately compiled Solidity reference.
