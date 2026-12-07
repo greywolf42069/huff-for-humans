@@ -1,4 +1,4 @@
-.PHONY: all build test fmt clean install verify-bytecode stack-check
+.PHONY: all build test fmt clean install verify-bytecode stack-check stack-check-test
 
 HUFF_SRC := SimpleHuffToken.huff
 BYTECODE := bytecode.txt
@@ -30,6 +30,9 @@ verify-bytecode:
 
 stack-check:
 	@python3 scripts/evm_stack_check.py $(BYTECODE)
+
+stack-check-test:
+	@python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
 fmt:
 	@forge fmt
