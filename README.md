@@ -87,7 +87,7 @@ Each future contract should have its own engineering journal: design motivation,
 
 ## Toolchain and reproducibility caveat
 
-CI pins the Huff compiler to the commit-addressed release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418` and verifies `huffc 0.3.2` before building. The release asset does not publish a SHA-256 digest in its GitHub release metadata, so binary checksum verification remains open. Foundry is currently installed through the `foundry-rs/foundry-toolchain@v1` action; pinning that action and the transitive GitHub Actions by full commit SHA remains a reproducibility improvement.
+CI pins the Huff compiler to the commit-addressed release tag `nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418` and verifies `huffc 0.3.2` before building. CI additionally verifies the downloaded compiler archive against SHA-256 `5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3` before extraction. Foundry is currently installed through the `foundry-rs/foundry-toolchain@v1` action; pinning that action and the transitive GitHub Actions by full commit SHA remains a reproducibility improvement.
 
 ## License
 
