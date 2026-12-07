@@ -11,6 +11,7 @@
 #define constant OWNER_SLOT            = 0x03
 #define constant NONCE_SLOT            = 0x04
 #define constant DOMAIN_SEPARATOR_SLOT = 0x05
+#define constant DOMAIN_CHAIN_ID_SLOT   = 0x06
 
 // ========== Typehashes (verified) ==========
 #define constant PERMIT_TYPEHASH = 0x6e71edae12b1b97f4d1f60370fef10105fa2faae0126114a169c64845d6126c9
@@ -47,6 +48,22 @@
     0x00 mstore                    // mem[0x00] = a
     0x20 mstore                    // mem[0x20] = b
     0x40 0x00 sha3                 // keccak256(mem[0x00:0x40])
+}
+
+
+/// @notice Build the EIP-712 domain separator for the current execution chain.
+/// Stack: [] → [domainSeparator]
+#define macro BUILD_DOMAIN_SEPARATOR() = takes(0) returns(1) {
+    [DOMAIN_TYPEHASH] 0x00 mstore
+    0x48756666546f6b656e0000000000000000000000000000000000000000000000 0x80 mstore
+    0x09 0x80 sha3
+    0x20 mstore
+    0x3100000000000000000000000000000000000000000000000000000000000000 0x80 mstore
+    0x01 0x80 sha3
+    0x40 mstore
+    chainid 0x60 mstore
+    address 0x80 mstore
+    0xa0 0x00 sha3
 }
 
 /// @notice Revert with a 32-byte reason
@@ -143,6 +160,10 @@
         0x20 0x00 return
 
     do_domainSep:
+        chainid [DOMAIN_CHAIN_ID_SLOT] sload eq domainSep_cached jumpi
+        BUILD_DOMAIN_SEPARATOR() 0x00 mstore
+        0x20 0x00 return
+    domainSep_cached:
         [DOMAIN_SEPARATOR_SLOT] sload 0x00 mstore
         0x20 0x00 return
 
@@ -436,7 +457,12 @@
 
         // Build digest at mem[0x200]: "\x19\x01" || domainSep || structHash
         0x1901 0xf0 shl 0x200 mstore
+        chainid [DOMAIN_CHAIN_ID_SLOT] sload eq permit_domain_cached jumpi
+        BUILD_DOMAIN_SEPARATOR() 0x202 mstore
+        permit_domain_ready jump
+    permit_domain_cached:
         [DOMAIN_SEPARATOR_SLOT] sload 0x202 mstore
+    permit_domain_ready:
         // structHash is on stack
         0x222 mstore                   // mem[0x222] = structHash
         0x42 0x200 sha3                // [digest]
@@ -476,24 +502,10 @@
 #define macro CONSTRUCTOR() = takes(0) returns(0) {
     caller [OWNER_SLOT] sstore
 
-    // domain separator = keccak256(DOMAIN_TYPEHASH || nameHash || versionHash || chainId || address)
-    [DOMAIN_TYPEHASH] 0x00 mstore
-
-    // nameHash = keccak256("HuffToken") — hash the 9 UTF-8 bytes, NOT the
-    // 32-byte padded word (EIP-712 hashes the raw string bytes).
-    0x48756666546f6b656e0000000000000000000000000000000000000000000000 0x80 mstore
-    0x09 0x80 sha3
-    0x20 mstore
-
-    // versionHash = keccak256("1") — hash the single byte 0x31, not 32 bytes.
-    0x3100000000000000000000000000000000000000000000000000000000000000 0x80 mstore
-    0x01 0x80 sha3
-    0x40 mstore
-
-    chainid 0x60 mstore
-    address 0x80 mstore
-
-    // hash 160 bytes (5 words)
-    0xa0 0x00 sha3
-    [DOMAIN_SEPARATOR_SLOT] sstore
+    // Cache the deployment-chain domain separator. Runtime paths compare
+    // CHAINID with this cached id and rebuild the separator after a chain-id change.
+    BUILD_DOMAIN_SEPARATOR()
+    dup1 [DOMAIN_SEPARATOR_SLOT] sstore
+    pop
+    chainid [DOMAIN_CHAIN_ID_SLOT] sstore
 }
