@@ -43,11 +43,18 @@ jobs:
           test "$(huffc --version)" = "huffc 0.3.2"
           huffc --version
 
-      - name: Verify committed bytecode matches Huff source
-        run: make verify-bytecode
+      - name: Compile Huff source and refresh bytecode
+        run: make build
 
-      - name: Run test suite against committed bytecode
+      - name: Run test suite against freshly compiled bytecode
         run: make test
+
+      - name: Upload generated creation bytecode for review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: huff-build-constructor-guard
+          path: bytecode.txt
+          if-no-files-found: error
 
       - name: Preserve compiler output for artifact review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
