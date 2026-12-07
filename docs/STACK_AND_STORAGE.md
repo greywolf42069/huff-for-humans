@@ -104,6 +104,20 @@ The source uses explicit comparisons after additions:
 The tests exercise mint overflow at `uint256.max` and nonce overflow by writing the nonce mapping slot with Foundry's `vm.store`. Failed calls must revert atomically, preserving the prior state.
 
 
+
+
+## Ownership-transfer event and void return paths
+
+The transferOwnership(address) ABI declares no return value. Its handler now preserves the previous owner while writing the new owner, then emits OwnershipTransferred(previousOwner, newOwner) with no data:
+
+1. After the owner check, load the previous owner and the calldata new owner: [newOwner, oldOwner, ...].
+2. dup1 [OWNER_SLOT] sstore persists the new owner while retaining both values: [newOwner, oldOwner, ...].
+3. swap1 orders the indexed arguments as [oldOwner, newOwner, ...].
+4. Push OWNERSHIP_TRANSFERRED_TOPIC, then zero data size and zero data offset; LOG3 emits the event with topic1=oldOwner and topic2=newOwner.
+5. STOP returns empty data, matching the declared no-return ABI.
+
+mint(address,uint256) is also declared with no return value and now terminates with STOP after its Transfer(0, recipient, amount) event. The differential harness compares exact successful return bytes, so a future accidental 32-byte return from either void handler is caught.
+
 ## Permit nonce stack trace
 
 The permit handler deliberately retains the old nonce after writing the incremented nonce, because the EIP-712 Permit struct must sign the pre-increment nonce.
@@ -133,6 +147,6 @@ The independent test reconstructs the domain separator and struct hash from the 
 
 ## Verification evidence and limitations
 
-The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. CI verified 117 tests passing at source commit `abe09cd0c24f97d3bb291154106c6e6703d1da56`, including direct `vm.load` assertions for `approve` and `permit` mapping writes, Solidity ABI-decoder differential tests, and chain-ID-change permit tests. The current branch CI verified the committed bytecode against this source.
+The audit suite now includes direct storage-slot assertions, malformed ABI tests, arithmetic-boundary tests, permit interoperability tests, and state-transition fuzzing. CI verified 120 tests passing at source commit `ca1f376a4288e066110e51c905c203c3589105e7`, including direct `vm.load` assertions for `approve` and `permit` mapping writes, Solidity ABI-decoder differential tests, and chain-ID-change permit tests. The current branch CI verified the committed bytecode against this source; the deployed runtime is 2,814 bytes.
 
 This is a manual opcode-level audit plus regression testing, not formal verification. A future improvement is a machine-checked stack-effect/control-flow analysis and differential execution against a separately compiled Solidity reference.
