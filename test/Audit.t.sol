@@ -403,4 +403,129 @@ contract SimpleHuffTokenAuditTest is Test {
         assertFalse(ok, "truncated burn calldata must revert");
     }
 
+    // Every static-argument selector must reject selector-only calldata.
+    // This catches handlers that rely on CALLDATALOAD's zero-fill behavior.
+    function test_abi_truncatedArgumentSelectors_revert() public {
+        bytes4[] memory selectors = new bytes4[](11);
+        selectors[0] = IHuffToken.balanceOf.selector;
+        selectors[1] = IHuffToken.transfer.selector;
+        selectors[2] = IHuffToken.approve.selector;
+        selectors[3] = IHuffToken.transferFrom.selector;
+        selectors[4] = IHuffToken.allowance.selector;
+        selectors[5] = IHuffToken.mint.selector;
+        selectors[6] = IHuffToken.burn.selector;
+        selectors[7] = IHuffToken.burnFrom.selector;
+        selectors[8] = IHuffToken.permit.selector;
+        selectors[9] = IHuffToken.transferOwnership.selector;
+        selectors[10] = IHuffToken.nonces.selector;
+
+        for (uint256 i; i < selectors.length; ++i) {
+            (bool ok, ) = address(token).call(abi.encodePacked(selectors[i]));
+            assertFalse(ok, "selector-only call with arguments must revert");
+        }
+    }
+
+    function _malformedAddressCall(bytes memory payload, uint256 argumentOffset)
+        internal
+        returns (bool ok)
+    {
+        // Set bit 160 in the 32-byte ABI word: a nonzero upper-96-bit value.
+        assembly {
+            mstore(add(add(payload, 0x20), argumentOffset), shl(160, 1))
+        }
+        (ok, ) = address(token).call(payload);
+    }
+
+    function test_abi_nonCanonicalAddress_rejectedAcrossSelectors() public {
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.transfer.selector, address(0xCAFE), 1),
+                4
+            ),
+            "transfer recipient"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.approve.selector, address(0xCAFE), 1),
+                4
+            ),
+            "approve spender"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(
+                    IHuffToken.transferFrom.selector, address(0xCAFE), address(0xBEEF), 1
+                ),
+                4
+            ),
+            "transferFrom source"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.transferFrom.selector, address(0xCAFE), address(0xBEEF), 1),
+                36
+            ),
+            "transferFrom recipient"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.allowance.selector, address(0xCAFE), address(0xBEEF)),
+                4
+            ),
+            "allowance owner"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.allowance.selector, address(0xCAFE), address(0xBEEF)),
+                36
+            ),
+            "allowance spender"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.mint.selector, address(0xCAFE), 1),
+                4
+            ),
+            "mint recipient"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.burnFrom.selector, address(0xCAFE), 1),
+                4
+            ),
+            "burnFrom source"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.transferOwnership.selector, address(0xCAFE)),
+                4
+            ),
+            "new owner"
+        );
+        assertFalse(
+            _malformedAddressCall(abi.encodeWithSelector(IHuffToken.nonces.selector, owner), 4),
+            "nonce owner"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(
+                    IHuffToken.permit.selector, owner, spender, 1, block.timestamp + 1 hours, 27,
+                    bytes32(uint256(1)), bytes32(uint256(1))
+                ),
+                4
+            ),
+            "permit owner"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(
+                    IHuffToken.permit.selector, owner, spender, 1, block.timestamp + 1 hours, 27,
+                    bytes32(uint256(1)), bytes32(uint256(1))
+                ),
+                36
+            ),
+            "permit spender"
+        );
+    }
+
 }
