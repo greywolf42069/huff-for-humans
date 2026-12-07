@@ -28,7 +28,7 @@ class StackCheckerTests(unittest.TestCase):
     def test_rejects_incompatible_control_flow_join(self):
         # CALLVALUE makes the branch condition unknown. One edge reaches pc 6
         # with an empty stack; the fallthrough edge reaches it with one word.
-        code = bytes((0x34, 0x60, 0x06, 0x57, 0x60, 0xAA, 0x5B, 0x00))
+        code = bytes((0x34, 0x60, 0x06, 0x57, 0x60, 0xAA, 0x5B, 0x50, 0x00))
         with self.assertRaisesRegex(AuditError, "stack-height mismatch"):
             analyze(code)
 
