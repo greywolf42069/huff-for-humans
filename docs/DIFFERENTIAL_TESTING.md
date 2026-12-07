@@ -55,7 +55,7 @@ The fuzz runner is configured for 256 runs. The exact toolchain and submodule re
 ## What is not yet proven
 
 - The Solidity reference is independently written but is not a formal specification. A shared misunderstanding of ERC-20 or EIP-2612 semantics can still exist in both implementations.
-- Differential tests cover every state-changing function's successful path plus seven representative failure paths. They do not yet compare every revert branch or every malformed calldata variant.
+- Differential tests cover every state-changing function's successful path plus ten representative failure-path groups. They do not yet compare every revert branch or every malformed calldata variant.
 - The ABI-decoder suite checks a trailing 32-byte word on all 17 selectors; it compares acceptance, not stateful return bytes, against the decoder oracle.
 - Successful-path event comparison now covers every event-producing function: Transfer, Approval, and OwnershipTransferred.
 - Revert data is not required to match byte-for-byte. The primary comparison is success/revert and resulting state.
