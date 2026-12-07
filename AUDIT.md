@@ -3,7 +3,7 @@
 Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 `bytecode.txt`, and the Foundry test suites under `test/`.
 
-Method: manual review of the Huff/EVM logic (explicit stack contracts for each macro and targeted traces of security-critical branches), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
+Method: manual handler-by-handler stack/control-flow review (including branch joins and terminal failure paths), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
 the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 123 tests passing at test commit `8a51824c4a32b306ae0a92d09a13cad50729308b` after ABI, arithmetic, nested mapping, chain-ID domain, ownership-event, and void-return corrections.
 
