@@ -355,8 +355,8 @@ contract SimpleHuffTokenDifferentialTest is Test {
             1,
             block.timestamp - 1,
             uint8(27),
-            bytes32(1),
-            bytes32(1)
+            bytes32(uint256(1)),
+            bytes32(uint256(1))
         );
         _assertCallFailsAndLogsMatch(expiredPermit, address(this));
 
@@ -367,8 +367,8 @@ contract SimpleHuffTokenDifferentialTest is Test {
             1,
             block.timestamp + 1 days,
             uint8(27),
-            bytes32(1),
-            bytes32(1)
+            bytes32(uint256(1)),
+            bytes32(uint256(1))
         );
         _assertCallFailsAndLogsMatch(invalidSignature, address(this));
 
