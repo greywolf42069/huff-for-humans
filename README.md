@@ -14,7 +14,7 @@ The repository currently contains one worked contract, `SimpleHuffToken.huff`: a
 
 ## Repository status
 
-The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The CI-verified baseline at commit `2ba65c74de9f8f928c623a34d190917eda686790` is **103 Foundry tests passing**, with a **2,504-byte deployed runtime**. The run used `huffc 0.3.2` and Foundry `1.10.1`; the workflow compiled the source, ran the suite, and uploaded the resulting creation-bytecode artifact. The expanded suite independently verifies Solidity-compatible nested mapping slots for `approve` and `permit`. This is a measured CI result, not a third-party audit or formal proof.
+The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The CI-verified baseline at commit `3a8d3e6285fc46f93baed0b2702a021a70047008` is **108 Foundry tests passing**, with a **2,787-byte deployed runtime**. The run used `huffc 0.3.2` and Foundry `1.10.1`; the workflow compiled the source, ran the suite, and uploaded the resulting creation-bytecode artifact. The expanded suite independently verifies Solidity-compatible nested mapping slots for `approve` and `permit`, and differentially checks malformed/truncated raw calldata against a minimal Solidity ABI decoder. This is a measured CI result, not a third-party audit or formal proof.
 
 All static-argument handlers now enforce minimum calldata lengths, and all address arguments are checked for zero upper 96 bits. Regression tests cover selector-only calls and malformed address words across the dispatched interface. Mint, recipient-credit, and permit-nonce additions also reject uint256 overflow. See [ABI conformance](./docs/ABI_CONFORMANCE.md) and [audit history](./AUDIT.md) for scope and remaining work.
 
@@ -71,9 +71,10 @@ Storage layout:
 | `0x02` | Allowance mapping base |
 | `0x03` | Owner |
 | `0x04` | Permit nonce mapping base |
-| `0x05` | Cached EIP-712 domain separator |
+| `0x05` | Cached EIP-712 domain separator for deployment chain |
+| `0x06` | Chain ID associated with the cached domain separator |
 
-Mapping locations use `keccak256(abi.encode(key, slot))`; nested allowance locations hash the owner with the allowance base, then hash the spender with that result. See the source comments and audit notes before changing these formulas.
+Mapping locations use `keccak256(abi.encode(key, slot))`; nested allowance locations hash the owner with the allowance base, then hash the spender with that result. `DOMAIN_SEPARATOR()` uses the cached separator only when `CHAINID` matches slot `0x06`; otherwise it rebuilds the domain. `permit` always hashes the current chain ID. See [stack and storage audit](./docs/STACK_AND_STORAGE.md) before changing these formulas.
 
 ## Scientific documentation
 
