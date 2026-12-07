@@ -14,7 +14,7 @@ The repository currently contains one worked contract, `SimpleHuffToken.huff`: a
 
 ## Repository status
 
-The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The CI-verified baseline at commit `d97e5a1b2931ab5f5db3bceac29f223fbcb8eecf` is **99 Foundry tests passing**, with a **2,509-byte deployed runtime**. The run used `huffc 0.3.2` and Foundry `1.10.1`; the workflow compiled the source, ran the suite, and uploaded the resulting creation-bytecode artifact. This is a measured CI result, not a third-party audit or formal proof.
+The existing implementation and audit suite include fixes for EIP-2612 typehash interoperability, EIP-712 domain-string hashing, permit Approval topic ordering, and rejection of nonzero ETH on nonpayable calls. The CI-verified baseline at commit `2ba65c74de9f8f928c623a34d190917eda686790` is **103 Foundry tests passing**, with a **2,504-byte deployed runtime**. The run used `huffc 0.3.2` and Foundry `1.10.1`; the workflow compiled the source, ran the suite, and uploaded the resulting creation-bytecode artifact. The expanded suite independently verifies Solidity-compatible nested mapping slots for `approve` and `permit`. This is a measured CI result, not a third-party audit or formal proof.
 
 All static-argument handlers now enforce minimum calldata lengths, and all address arguments are checked for zero upper 96 bits. Regression tests cover selector-only calls and malformed address words across the dispatched interface. Mint, recipient-credit, and permit-nonce additions also reject uint256 overflow. See [ABI conformance](./docs/ABI_CONFORMANCE.md) and [audit history](./AUDIT.md) for scope and remaining work.
 
@@ -55,6 +55,7 @@ Do not deploy the example to a network with value or assets at risk. It has not 
 | `docs/THREAT_MODEL.md` | Assets, actors, assumptions, and security goals |
 | `docs/ABI_CONFORMANCE.md` | Raw-calldata audit questions and test matrix |
 | `docs/RESEARCH_METHOD.md` | Evidence standards and reproduction protocol |
+| `docs/STACK_AND_STORAGE.md` | Stack notation, mapping derivations, and storage audit |
 | `docs-old/` | Original tutorial material, retained as historical material |
 
 ## Architecture at a glance
