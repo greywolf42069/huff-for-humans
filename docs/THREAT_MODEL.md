@@ -57,7 +57,6 @@ Remaining work:
 - Test one-byte-short and exact-length boundaries for every selector, plus trailing calldata behavior.
 - Complete an independent stack-effect review of every macro and every conditional branch.
 - Verify all return values, revert conditions, and event encodings against the intended interface.
-- Pin GitHub Actions to immutable commit SHAs.
 - Review chain-ID transition behavior against the target chain's fork and replay-protection policy.
 - Assess cached EIP-712 domain behavior across chain-ID changes.
 
