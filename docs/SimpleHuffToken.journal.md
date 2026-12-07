@@ -36,15 +36,14 @@ The ABI pass reproduced and fixed truncated `burn(uint256)` acceptance and non-c
 
 ## Verification record
 
-CI verified 99 tests passing at source commit `d97e5a1b2931ab5f5db3bceac29f223fbcb8eecf`, with a 2,509-byte runtime, `huffc 0.3.2`, and Foundry `1.10.1`. The current source has subsequent documentation/artifact synchronization work; use the latest branch CI run as the authoritative result. The committed bytecode is being synchronized to the CI-generated artifact.
+CI verified 108 tests passing at source commit `3a8d3e6285fc46f93baed0b2702a021a70047008`, with a 2,787-byte runtime, `huffc 0.3.2`, and Foundry `1.10.1`. The latest branch CI also verifies that the committed `bytecode.txt` matches the source and tests that committed artifact.
 
 ## Open questions
 
-- Complete one-byte-short/exact-length/trailing-data tests for every selector.
-- Add a Solidity raw-calldata differential oracle.
-- Validate chain-ID transitions against real fork scenarios and ensure the target chain's replay-protection policy matches the EIP-712 domain behavior.
-- Add a SHA-256 pin for the Huff compiler asset and pin GitHub Actions to full commit SHAs.
-- Add an independent Solidity reference harness for raw-calldata differential tests.
+- Complete a separate opcode-level stack-effect and control-flow audit for every macro.
+- Expand Solidity differential testing from ABI decoding to state transitions, return data, and emitted logs.
+- Validate chain-ID transitions against real fork scenarios and the target chain's replay-protection policy.
+- Pin GitHub Actions to immutable commit SHAs, including the Foundry toolchain action.
 - Add reproducible gas benchmarks before making efficiency claims.
 
 ## Change policy
