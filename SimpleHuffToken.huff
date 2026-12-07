@@ -11,6 +11,7 @@
 #define constant OWNER_SLOT            = 0x03
 #define constant NONCE_SLOT            = 0x04
 #define constant DOMAIN_SEPARATOR_SLOT = 0x05
+#define constant DOMAIN_CHAIN_ID_SLOT   = 0x06
 
 // ========== Typehashes (verified) ==========
 #define constant PERMIT_TYPEHASH = 0x6e71edae12b1b97f4d1f60370fef10105fa2faae0126114a169c64845d6126c9
@@ -19,6 +20,7 @@
 // ========== Events ==========
 #define constant TRANSFER_TOPIC = 0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef
 #define constant APPROVAL_TOPIC = 0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925
+#define constant OWNERSHIP_TRANSFERRED_TOPIC = 0x8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0
 
 // ========== Function signatures ==========
 #define function totalSupply() view returns (uint256)
@@ -47,6 +49,22 @@
     0x00 mstore                    // mem[0x00] = a
     0x20 mstore                    // mem[0x20] = b
     0x40 0x00 sha3                 // keccak256(mem[0x00:0x40])
+}
+
+
+/// @notice Build the EIP-712 domain separator for the current execution chain.
+/// Stack: [] → [domainSeparator]
+#define macro BUILD_DOMAIN_SEPARATOR() = takes(0) returns(1) {
+    [DOMAIN_TYPEHASH] 0x00 mstore
+    0x48756666546f6b656e0000000000000000000000000000000000000000000000 0x80 mstore
+    0x09 0x80 sha3
+    0x20 mstore
+    0x3100000000000000000000000000000000000000000000000000000000000000 0x80 mstore
+    0x01 0x80 sha3
+    0x40 mstore
+    chainid 0x60 mstore
+    address 0x80 mstore
+    0xa0 0x00 sha3
 }
 
 /// @notice Revert with a 32-byte reason
@@ -111,7 +129,13 @@
         0x60 0x00 return
 
     do_balanceOf:
-        0x04 calldataload [BALANCE_SLOT]
+        // ABI: one complete 32-byte address word must follow the selector.
+        0x24 calldatasize lt shortCalldata jumpi
+        0x04 calldataload
+        // ABI address values occupy the low 160 bits; reject dirty upper bits.
+        dup1 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and
+        iszero iszero shortCalldata jumpi
+        [BALANCE_SLOT]
         swap1 HASH_PAIR() sload
         0x00 mstore
         0x20 0x00 return
@@ -121,22 +145,33 @@
         0x20 0x00 return
 
     do_allowance:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+        0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x04 calldataload [ALLOWANCE_SLOT] swap1 HASH_PAIR()
-        0x24 calldataload swap1 HASH_PAIR() sload
+        0x24 calldataload HASH_PAIR() sload
         0x00 mstore
         0x20 0x00 return
 
     do_nonces:
+        0x24 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x04 calldataload [NONCE_SLOT] swap1 HASH_PAIR() sload
         0x00 mstore
         0x20 0x00 return
 
     do_domainSep:
+        chainid [DOMAIN_CHAIN_ID_SLOT] sload eq domainSep_cached jumpi
+        BUILD_DOMAIN_SEPARATOR() 0x00 mstore
+        0x20 0x00 return
+    domainSep_cached:
         [DOMAIN_SEPARATOR_SLOT] sload 0x00 mstore
         0x20 0x00 return
 
     // ───────── transfer(address to, uint256 amount) ─────────
     do_transfer:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         pop                            // drop selector
         0x04 calldataload              // [to]
         dup1 iszero transfer_fail jumpi
@@ -154,6 +189,7 @@
         // add to recipient
         dup2 [BALANCE_SLOT] swap1 HASH_PAIR()  // [to_slot, amount, to]
         dup2 dup2 sload add           // [new_to_bal, to_slot, amount, to]
+        dup3 dup2 lt transfer_fail jumpi // reject recipient balance overflow
         swap1 sstore                   // [amount, to]
 
         // event Transfer(caller, to, amount)
@@ -172,6 +208,8 @@
 
     // ───────── approve(address spender, uint256 amount) ─────────
     do_approve:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         pop                            // drop selector
         0x04 calldataload              // [spender]
         dup1 iszero approve_fail jumpi
@@ -179,7 +217,7 @@
 
         // slot = hash(spender, hash(caller, ALLOWANCE_SLOT))
         caller [ALLOWANCE_SLOT] swap1 HASH_PAIR()   // [inner, amount, spender]
-        dup3 swap1 HASH_PAIR()         // [slot, amount, spender]
+        dup3 HASH_PAIR()               // [slot, amount, spender]
         dup2 swap1 sstore              // [amount, spender] — stored
 
         // event Approval(caller, spender, amount)
@@ -197,6 +235,9 @@
 
     // ───────── transferFrom(address from, address to, uint256 amount) ─────────
     do_transferFrom:
+        0x64 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+        0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         pop                            // drop selector
         0x04 calldataload              // [from]
         dup1 iszero tf_fail jumpi
@@ -206,7 +247,7 @@
 
         // allowance slot = hash(caller, hash(from, ALLOWANCE_SLOT))
         dup3 [ALLOWANCE_SLOT] swap1 HASH_PAIR()  // [inner, amount, to, from]
-        caller swap1 HASH_PAIR()       // [allowance_slot, amount, to, from]
+        caller HASH_PAIR()             // [allowance_slot, amount, to, from]
         dup1 sload                     // [allowance, slot, amount, to, from]
 
         // infinite check
@@ -236,6 +277,7 @@
         // to balance
         dup2 [BALANCE_SLOT] swap1 HASH_PAIR()  // [to_slot, amount, to, from]
         dup2 dup2 sload add           // [new_to_bal, to_slot, amount, to, from]
+        dup3 dup2 lt tf_fail jumpi       // reject recipient balance overflow
         swap1 sstore                   // [amount, to, from]
 
         // event Transfer(from, to, amount)
@@ -253,6 +295,8 @@
 
     // ───────── mint(address to, uint256 amount) — owner only ─────────
     do_mint:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         [OWNER_SLOT] sload caller eq iszero mint_fail jumpi
 
         0x04 calldataload              // [to]
@@ -262,10 +306,12 @@
         // balance[to] += amount
         dup2 [BALANCE_SLOT] swap1 HASH_PAIR()  // [to_slot, amount, to]
         dup2 dup2 sload add           // [new_bal, to_slot, amount, to]
+        dup3 dup2 lt mint_fail jumpi     // reject balance overflow
         swap1 sstore                   // [amount, to]
 
         // totalSupply += amount
         dup1 [TOTAL_SUPPLY_SLOT] sload add
+        dup2 dup2 lt mint_fail jumpi    // reject totalSupply overflow
         [TOTAL_SUPPLY_SLOT] sstore     // [amount, to]
 
         // event Transfer(0, to, amount)
@@ -274,15 +320,16 @@
         [TRANSFER_TOPIC]               // [topic, 0, to]
         0x20 0x00                      // [0x00, 0x20, topic, 0, to]
         log3
-
-        0x01 0x00 mstore
-        0x20 0x00 return
+        // mint() is declared returns (); successful calls return no data.
+        stop
 
     mint_fail:
         REVERT_WITH_REASON(0x4d696e74206661696c6564000000000000000000000000000000000000000000)
 
     // ───────── burn(uint256 amount) ─────────
     do_burn:
+        // ABI: burn(uint256) requires a complete 32-byte argument word.
+        0x24 calldatasize lt shortCalldata jumpi
         0x04 calldataload              // [amount]
 
         // balance[caller] -= amount
@@ -310,6 +357,8 @@
 
     // ───────── burnFrom(address from, uint256 amount) ─────────
     do_burnFrom:
+        0x44 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         pop
         0x04 calldataload              // [from]
         dup1 iszero bf_fail jumpi
@@ -317,7 +366,7 @@
 
         // allowance check
         dup2 [ALLOWANCE_SLOT] swap1 HASH_PAIR()  // [inner, amount, from]
-        caller swap1 HASH_PAIR()       // [allowance_slot, amount, from]
+        caller HASH_PAIR()             // [allowance_slot, amount, from]
         dup1 sload                     // [allowance, slot, amount, from]
 
         dup3 dup2 lt bf_fail jumpi     // revert if allowance < amount
@@ -360,19 +409,30 @@
 
     // ───────── transferOwnership(address newOwner) ─────────
     do_transferOwnership:
+        0x24 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         [OWNER_SLOT] sload caller eq iszero own_fail jumpi
-        0x04 calldataload              // [newOwner]
+        [OWNER_SLOT] sload               // [oldOwner]
+        0x04 calldataload                // [newOwner, oldOwner]
         dup1 iszero own_fail jumpi
-        [OWNER_SLOT] sstore
+        dup1 [OWNER_SLOT] sstore        // persist newOwner; retain [newOwner, oldOwner]
 
-        0x01 0x00 mstore
-        0x20 0x00 return
+        // OwnershipTransferred(oldOwner, newOwner), with no event data.
+        swap1
+        [OWNERSHIP_TRANSFERRED_TOPIC]
+        0x00 0x00 log3
+
+        // transferOwnership() is declared returns (); return empty data.
+        stop
 
     own_fail:
         REVERT_WITH_REASON(0x4f6e6c79206f776e657200000000000000000000000000000000000000000000)
 
     // ───────── permit(owner,spender,value,deadline,v,r,s) ─────────
     do_permit:
+        0xe4 calldatasize lt shortCalldata jumpi
+        0x04 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
+        0x24 calldataload 0xffffffffffffffffffffffff0000000000000000000000000000000000000000 and iszero iszero shortCalldata jumpi
         0x04 calldataload              // [owner]
         dup1 iszero permit_fail jumpi
         0x24 calldataload              // [spender, owner]
@@ -388,6 +448,7 @@
         dup1 sload                     // [nonce, nonce_slot]
         swap1                          // [nonce_slot, nonce]
         dup2 0x01 add                  // [nonce+1, nonce_slot, nonce]
+        dup3 dup2 lt permit_fail jumpi // reject nonce overflow
         swap1 sstore                   // [nonce] — incremented
 
         // Build struct hash at mem[0x100]
@@ -402,7 +463,7 @@
 
         // Build digest at mem[0x200]: "\x19\x01" || domainSep || structHash
         0x1901 0xf0 shl 0x200 mstore
-        [DOMAIN_SEPARATOR_SLOT] sload 0x202 mstore
+        BUILD_DOMAIN_SEPARATOR() 0x202 mstore
         // structHash is on stack
         0x222 mstore                   // mem[0x222] = structHash
         0x42 0x200 sha3                // [digest]
@@ -422,7 +483,7 @@
 
         // set allowance[owner][spender] = value
         0x04 calldataload [ALLOWANCE_SLOT] swap1 HASH_PAIR()
-        0x24 calldataload swap1 HASH_PAIR()
+        0x24 calldataload HASH_PAIR()
         0x44 calldataload swap1 sstore
 
         // event Approval(owner, spender, value)
@@ -440,26 +501,16 @@
 
 // ========== Constructor ==========
 #define macro CONSTRUCTOR() = takes(0) returns(0) {
+    // The deployment transaction is nonpayable just like runtime entry points.
+    callvalue iszero constructor_payable jumpi
+    REVERT_WITH_REASON(0x4e6f6e70617961626c6500000000000000000000000000000000000000000000)
+    constructor_payable:
     caller [OWNER_SLOT] sstore
 
-    // domain separator = keccak256(DOMAIN_TYPEHASH || nameHash || versionHash || chainId || address)
-    [DOMAIN_TYPEHASH] 0x00 mstore
-
-    // nameHash = keccak256("HuffToken") — hash the 9 UTF-8 bytes, NOT the
-    // 32-byte padded word (EIP-712 hashes the raw string bytes).
-    0x48756666546f6b656e0000000000000000000000000000000000000000000000 0x80 mstore
-    0x09 0x80 sha3
-    0x20 mstore
-
-    // versionHash = keccak256("1") — hash the single byte 0x31, not 32 bytes.
-    0x3100000000000000000000000000000000000000000000000000000000000000 0x80 mstore
-    0x01 0x80 sha3
-    0x40 mstore
-
-    chainid 0x60 mstore
-    address 0x80 mstore
-
-    // hash 160 bytes (5 words)
-    0xa0 0x00 sha3
-    [DOMAIN_SEPARATOR_SLOT] sstore
+    // Cache the deployment-chain domain separator. Runtime paths compare
+    // CHAINID with this cached id and rebuild the separator after a chain-id change.
+    BUILD_DOMAIN_SEPARATOR()
+    dup1 [DOMAIN_SEPARATOR_SLOT] sstore
+    pop
+    chainid [DOMAIN_CHAIN_ID_SLOT] sstore
 }

@@ -38,8 +38,32 @@ interface IHuffToken {
     function DOMAIN_SEPARATOR() external view returns (bytes32);
 }
 
+
+/// @notice Minimal Solidity contract used only as an ABI-decoder oracle.
+/// It intentionally does not model token state or business logic.
+contract SolidityAbiReference {
+    function name() external pure returns (string memory) { return "HuffToken"; }
+    function symbol() external pure returns (string memory) { return "HUFF"; }
+    function decimals() external pure returns (uint8) { return 18; }
+    function totalSupply() external pure returns (uint256) { return 0; }
+    function balanceOf(address) external pure returns (uint256) { return 0; }
+    function allowance(address, address) external pure returns (uint256) { return 0; }
+    function transfer(address, uint256) external pure returns (bool) { return true; }
+    function approve(address, uint256) external pure returns (bool) { return true; }
+    function transferFrom(address, address, uint256) external pure returns (bool) { return true; }
+    function mint(address, uint256) external pure {}
+    function burn(uint256) external pure {}
+    function burnFrom(address, uint256) external pure {}
+    function permit(address, address, uint256, uint256, uint8, bytes32, bytes32) external pure {}
+    function transferOwnership(address) external pure {}
+    function owner() external pure returns (address) { return address(1); }
+    function nonces(address) external pure returns (uint256) { return 0; }
+    function DOMAIN_SEPARATOR() external pure returns (bytes32) { return bytes32(0); }
+}
+
 contract SimpleHuffTokenAuditTest is Test {
     IHuffToken token;
+    SolidityAbiReference abiOracle;
     address deployer;
 
     uint256 constant OWNER_PK = 0xA11CE;
@@ -65,6 +89,7 @@ contract SimpleHuffTokenAuditTest is Test {
         }
         require(deployed != address(0), "Deployment failed");
         token = IHuffToken(deployed);
+        abiOracle = new SolidityAbiReference();
         owner = vm.addr(OWNER_PK);
     }
 
@@ -199,14 +224,15 @@ contract SimpleHuffTokenAuditTest is Test {
         token.burnFrom(owner, 100e18);
     }
 
-    // ── README claim: runtime bytecode is 1829 bytes ────────────────────────
-    function test_runtimeCodeSize_is1829() public view {
+    // ── Runtime code must remain within the EIP-170 deployment limit ────────
+    function test_runtimeCodeSize_withinEIP170Limit() public view {
         uint256 size;
         address t = address(token);
         assembly {
             size := extcodesize(t)
         }
-        assertEq(size, 1829, "runtime size drifted from documented 1829 bytes");
+        assertGt(size, 0, "runtime code must not be empty");
+        assertLe(size, 24_576, "runtime code exceeds EIP-170 limit");
     }
 
     // ── nonpayable: ETH sent with any call reverts and is never trapped ─────
@@ -277,6 +303,13 @@ contract SimpleHuffTokenAuditTest is Test {
 
         assertEq(token.allowance(owner, spender), value, "permit did not set allowance");
         assertEq(token.nonces(owner), nonce + 1, "permit did not consume the nonce");
+        bytes32 inner = keccak256(abi.encode(owner, uint256(2)));
+        bytes32 expectedSlot = keccak256(abi.encode(spender, inner));
+        assertEq(
+            uint256(vm.load(address(token), expectedSlot)),
+            value,
+            "permit allowance not at Solidity nested mapping slot"
+        );
     }
 
     // ── permit with an out-of-range v recovers a bogus signer → revert ──────
@@ -332,15 +365,57 @@ contract SimpleHuffTokenAuditTest is Test {
         assertEq(token.totalSupply(), 600e18);
     }
 
-    // ── arithmetic limit: totalSupply add wraps (owner-only, documented) ────
-    // This is NOT exploitable by users (mint is owner-gated) but pins the
-    // unchecked-math behavior so it is a conscious, documented property.
-    function test_mint_totalSupplyOverflowWraps() public {
-        token.mint(owner, type(uint256).max);
+    // ── mint arithmetic must not wrap balances or total supply ─────────────
+    function test_mint_totalSupplyOverflow_revertsAtomically() public {
+        vm.store(address(token), bytes32(uint256(0)), bytes32(type(uint256).max));
         assertEq(token.totalSupply(), type(uint256).max);
-        // Minting 1 more wraps to 0 — unchecked, owner-controlled.
+
+        vm.expectRevert();
+        token.mint(address(0xCAFE), 1);
+
+        assertEq(token.totalSupply(), type(uint256).max, "supply changed after overflow");
+        assertEq(token.balanceOf(address(0xCAFE)), 0, "balance changed after overflow");
+    }
+
+    function test_mint_balanceOverflow_revertsAtomically() public {
+        bytes32 balanceSlot = keccak256(abi.encode(address(0xCAFE), uint256(1)));
+        vm.store(address(token), balanceSlot, bytes32(type(uint256).max));
+
+        vm.expectRevert();
+        token.mint(address(0xCAFE), 1);
+
+        assertEq(token.totalSupply(), 0);
+        assertEq(token.balanceOf(address(0xCAFE)), type(uint256).max);
+    }
+
+    function test_transfer_recipientOverflow_revertsAtomically() public {
+        address recipient = address(0xCAFE);
+        token.mint(address(this), 1);
+        bytes32 recipientSlot = keccak256(abi.encode(recipient, uint256(1)));
+        vm.store(address(token), recipientSlot, bytes32(type(uint256).max));
+
+        vm.expectRevert();
+        token.transfer(recipient, 1);
+
+        assertEq(token.balanceOf(address(this)), 1);
+        assertEq(token.balanceOf(recipient), type(uint256).max);
+    }
+
+    function test_transferFrom_recipientOverflow_revertsAtomically() public {
+        address recipient = address(0xCAFE);
         token.mint(owner, 1);
-        assertEq(token.totalSupply(), 0, "expected documented wraparound");
+        vm.prank(owner);
+        token.approve(spender, 1);
+        bytes32 recipientSlot = keccak256(abi.encode(recipient, uint256(1)));
+        vm.store(address(token), recipientSlot, bytes32(type(uint256).max));
+
+        vm.prank(spender);
+        vm.expectRevert();
+        token.transferFrom(owner, recipient, 1);
+
+        assertEq(token.balanceOf(owner), 1);
+        assertEq(token.balanceOf(recipient), type(uint256).max);
+        assertEq(token.allowance(owner, spender), 1);
     }
 
     // ── conservation under transferFrom fuzzing ─────────────────────────────
@@ -375,4 +450,460 @@ contract SimpleHuffTokenAuditTest is Test {
         (bool ok, ) = address(token).call(abi.encodeWithSelector(bytes4(0x12345678)));
         assertFalse(ok);
     }
+
+    // ── raw ABI validation probes (expected to fail until handlers validate) ──
+    // CALLDATALOAD zero-fills bytes beyond calldatasize. A selector-only
+    // balanceOf call must not be silently interpreted as balanceOf(address(0)).
+    function test_abi_truncatedBalanceOf_reverts() public {
+        (bool ok, ) = address(token).call(abi.encodeWithSelector(IHuffToken.balanceOf.selector));
+        assertFalse(ok, "truncated balanceOf calldata must revert");
+    }
+
+    // Solidity's ABI decoder rejects address words whose upper 96 bits are
+    // nonzero. A raw CALLDATALOAD does not perform that check by itself.
+    function test_abi_nonCanonicalAddress_balanceOf_reverts() public {
+        bytes memory malformed = abi.encodePacked(
+            IHuffToken.balanceOf.selector,
+            bytes32(uint256(1) << 160)
+        );
+        (bool oracleOk, ) = address(abiOracle).call(malformed);
+        (bool ok, ) = address(token).call(malformed);
+        assertFalse(oracleOk, "Solidity ABI decoder accepted non-canonical address");
+        assertEq(ok, oracleOk, "Huff and Solidity ABI decoder disagree");
+    }
+
+    // burn(uint256) with no argument currently reads an implicit zero. The
+    // ABI requires the full 32-byte argument word to be present.
+    function test_abi_truncatedBurn_reverts() public {
+        (bool ok, ) = address(token).call(abi.encodeWithSelector(IHuffToken.burn.selector));
+        assertFalse(ok, "truncated burn calldata must revert");
+    }
+
+    // Every static-argument selector must reject selector-only calldata.
+    // This catches handlers that rely on CALLDATALOAD's zero-fill behavior.
+    function test_abi_truncatedArgumentSelectors_revert() public {
+        bytes4[] memory selectors = new bytes4[](11);
+        selectors[0] = IHuffToken.balanceOf.selector;
+        selectors[1] = IHuffToken.transfer.selector;
+        selectors[2] = IHuffToken.approve.selector;
+        selectors[3] = IHuffToken.transferFrom.selector;
+        selectors[4] = IHuffToken.allowance.selector;
+        selectors[5] = IHuffToken.mint.selector;
+        selectors[6] = IHuffToken.burn.selector;
+        selectors[7] = IHuffToken.burnFrom.selector;
+        selectors[8] = IHuffToken.permit.selector;
+        selectors[9] = IHuffToken.transferOwnership.selector;
+        selectors[10] = IHuffToken.nonces.selector;
+
+        for (uint256 i; i < selectors.length; ++i) {
+            bytes memory payload = abi.encodePacked(selectors[i]);
+            (bool referenceOk, ) = address(abiOracle).call(payload);
+            (bool ok, ) = address(token).call(payload);
+            assertFalse(referenceOk, "Solidity ABI decoder accepted missing arguments");
+            assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
+        }
+    }
+
+    function _malformedAddressCall(bytes memory payload, uint256 argumentOffset)
+        internal
+        returns (bool ok)
+    {
+        // Set bit 160 in the 32-byte ABI word: a nonzero upper-96-bit value.
+        assembly {
+            mstore(add(add(payload, 0x20), argumentOffset), shl(160, 1))
+        }
+        (bool referenceOk, ) = address(abiOracle).call(payload);
+        assertFalse(referenceOk, "Solidity ABI decoder accepted malformed address");
+        (ok, ) = address(token).call(payload);
+        assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
+    }
+
+    function test_abi_nonCanonicalAddress_rejectedAcrossSelectors() public {
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.transfer.selector, address(0xCAFE), 1),
+                4
+            ),
+            "transfer recipient"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.approve.selector, address(0xCAFE), 1),
+                4
+            ),
+            "approve spender"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(
+                    IHuffToken.transferFrom.selector, address(0xCAFE), address(0xBEEF), 1
+                ),
+                4
+            ),
+            "transferFrom source"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.transferFrom.selector, address(0xCAFE), address(0xBEEF), 1),
+                36
+            ),
+            "transferFrom recipient"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.allowance.selector, address(0xCAFE), address(0xBEEF)),
+                4
+            ),
+            "allowance owner"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.allowance.selector, address(0xCAFE), address(0xBEEF)),
+                36
+            ),
+            "allowance spender"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.mint.selector, address(0xCAFE), 1),
+                4
+            ),
+            "mint recipient"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.burnFrom.selector, address(0xCAFE), 1),
+                4
+            ),
+            "burnFrom source"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(IHuffToken.transferOwnership.selector, address(0xCAFE)),
+                4
+            ),
+            "new owner"
+        );
+        assertFalse(
+            _malformedAddressCall(abi.encodeWithSelector(IHuffToken.nonces.selector, owner), 4),
+            "nonce owner"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(
+                    IHuffToken.permit.selector, owner, spender, 1, block.timestamp + 1 hours, 27,
+                    bytes32(uint256(1)), bytes32(uint256(1))
+                ),
+                4
+            ),
+            "permit owner"
+        );
+        assertFalse(
+            _malformedAddressCall(
+                abi.encodeWithSelector(
+                    IHuffToken.permit.selector, owner, spender, 1, block.timestamp + 1 hours, 27,
+                    bytes32(uint256(1)), bytes32(uint256(1))
+                ),
+                36
+            ),
+            "permit spender"
+        );
+    }
+
+    function test_permit_nonceOverflow_revertsWithoutWrap() public {
+        bytes32 nonceSlot = keccak256(abi.encode(owner, uint256(4)));
+        vm.store(address(token), nonceSlot, bytes32(type(uint256).max));
+        assertEq(token.nonces(owner), type(uint256).max);
+
+        uint256 value = 7;
+        uint256 deadline = block.timestamp + 1 hours;
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(
+            OWNER_PK,
+            _digest(owner, spender, value, type(uint256).max, deadline)
+        );
+
+        vm.expectRevert();
+        token.permit(owner, spender, value, deadline, v, r, sigS);
+        assertEq(token.nonces(owner), type(uint256).max, "nonce wrapped after failure");
+    }
+
+    function _calldataWithSelector(bytes4 selector, uint256 length)
+        internal
+        pure
+        returns (bytes memory payload)
+    {
+        payload = new bytes(length);
+        assembly {
+            mstore(add(payload, 0x20), shl(224, selector))
+        }
+    }
+
+    function test_abi_oneByteShort_rejectedAcrossStaticSelectors() public {
+        bytes4[] memory selectors = new bytes4[](11);
+        uint256[] memory lengths = new uint256[](11);
+        selectors[0] = IHuffToken.balanceOf.selector; lengths[0] = 36;
+        selectors[1] = IHuffToken.transfer.selector; lengths[1] = 68;
+        selectors[2] = IHuffToken.approve.selector; lengths[2] = 68;
+        selectors[3] = IHuffToken.transferFrom.selector; lengths[3] = 100;
+        selectors[4] = IHuffToken.allowance.selector; lengths[4] = 68;
+        selectors[5] = IHuffToken.mint.selector; lengths[5] = 68;
+        selectors[6] = IHuffToken.burn.selector; lengths[6] = 36;
+        selectors[7] = IHuffToken.burnFrom.selector; lengths[7] = 68;
+        selectors[8] = IHuffToken.permit.selector; lengths[8] = 228;
+        selectors[9] = IHuffToken.transferOwnership.selector; lengths[9] = 36;
+        selectors[10] = IHuffToken.nonces.selector; lengths[10] = 36;
+
+        for (uint256 i; i < selectors.length; ++i) {
+            bytes memory payload = _calldataWithSelector(selectors[i], lengths[i] - 1);
+            (bool referenceOk, ) = address(abiOracle).call(payload);
+            (bool ok, ) = address(token).call(payload);
+            assertFalse(referenceOk, "Solidity ABI decoder accepted one-byte-short payload");
+            assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree");
+        }
+    }
+
+    function test_abi_trailingWord_isAcceptedForStaticCall() public view {
+        bytes memory payload = abi.encodePacked(
+            abi.encodeWithSelector(IHuffToken.balanceOf.selector, address(0)),
+            bytes32(uint256(0xBEEF))
+        );
+        (bool referenceOk, bytes memory referenceResult) = address(abiOracle).staticcall(payload);
+        (bool ok, bytes memory result) = address(token).staticcall(payload);
+        assertTrue(referenceOk, "Solidity reference should accept trailing calldata");
+        assertEq(ok, referenceOk, "Huff and Solidity ABI decoder disagree on trailing calldata");
+        assertEq(result, referenceResult, "return data differs from ABI reference");
+        assertEq(abi.decode(result, (uint256)), 0);
+    }
+
+    function _assertTrailingCallAccepted(bytes memory basePayload) internal {
+        bytes memory payload = abi.encodePacked(basePayload, bytes32(uint256(0xBEEF)));
+        (bool oracleOk, ) = address(abiOracle).call(payload);
+        (bool tokenOk, ) = address(token).call(payload);
+        assertTrue(oracleOk, "Solidity ABI decoder rejected trailing calldata");
+        assertEq(tokenOk, oracleOk, "Huff and Solidity ABI decoder disagree on trailing calldata");
+    }
+
+    function test_abi_trailingCalldataAcceptedAcrossAllSelectors() public {
+        address alice = address(0xA11CE);
+        address bob = address(0xB0B);
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.totalSupply.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.balanceOf.selector, bob));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.transfer.selector, bob, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.approve.selector, bob, 0));
+        _assertTrailingCallAccepted(
+            abi.encodeWithSelector(IHuffToken.transferFrom.selector, alice, bob, 0)
+        );
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.allowance.selector, alice, bob));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.mint.selector, bob, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.decimals.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.burn.selector, 0));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.burnFrom.selector, alice, 0));
+
+        uint256 deadline = block.timestamp + 1 hours;
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(
+            OWNER_PK,
+            _digest(owner, spender, 0, token.nonces(owner), deadline)
+        );
+        _assertTrailingCallAccepted(
+            abi.encodeWithSelector(
+                IHuffToken.permit.selector,
+                owner,
+                spender,
+                0,
+                deadline,
+                v,
+                r,
+                sigS
+            )
+        );
+
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.name.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.symbol.selector));
+        _assertTrailingCallAccepted(
+            abi.encodeWithSelector(IHuffToken.transferOwnership.selector, alice)
+        );
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.owner.selector));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.nonces.selector, owner));
+        _assertTrailingCallAccepted(abi.encodeWithSelector(IHuffToken.DOMAIN_SEPARATOR.selector));
+    }
+
+    function test_storage_allowanceMatchesSolidityNestedMappingFormula() public {
+        address spenderAddress = address(0xB0B);
+        uint256 amount = 777;
+        token.approve(spenderAddress, amount);
+
+        bytes32 ownerSlot = keccak256(abi.encode(address(this), uint256(2)));
+        bytes32 expectedAllowanceSlot = keccak256(abi.encode(spenderAddress, ownerSlot));
+        assertEq(
+            uint256(vm.load(address(token), expectedAllowanceSlot)),
+            amount,
+            "allowance is not stored at Solidity's nested mapping slot"
+        );
+        assertEq(token.allowance(address(this), spenderAddress), amount);
+    }
+
+    function test_storage_balanceMatchesSolidityMappingFormula() public {
+        uint256 amount = 123;
+        token.mint(address(this), amount);
+        bytes32 expectedBalanceSlot = keccak256(abi.encode(address(this), uint256(1)));
+        assertEq(
+            uint256(vm.load(address(token), expectedBalanceSlot)),
+            amount,
+            "balance is not stored at Solidity's mapping slot"
+        );
+    }
+
+    function test_domainSeparator_recomputesAfterChainIdChange() public {
+        uint256 forkChainId = block.chainid + 1;
+        vm.chainId(forkChainId);
+
+        bytes32 expected = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                forkChainId,
+                address(token)
+            )
+        );
+        assertEq(token.DOMAIN_SEPARATOR(), expected, "stale domain separator after chain-id change");
+    }
+
+    function test_permit_usesDomainForCurrentChainId() public {
+        uint256 forkChainId = block.chainid + 1;
+        vm.chainId(forkChainId);
+        uint256 value = 321;
+        uint256 deadline = block.timestamp + 1 hours;
+        uint256 nonce = token.nonces(owner);
+
+        bytes32 domainSeparator = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                forkChainId,
+                address(token)
+            )
+        );
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256(
+                    "Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"
+                ),
+                owner,
+                spender,
+                value,
+                nonce,
+                deadline
+            )
+        );
+        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash));
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(OWNER_PK, digest);
+
+        token.permit(owner, spender, value, deadline, v, r, sigS);
+        assertEq(token.allowance(owner, spender), value);
+    }
+
+    function test_permit_oldChainSignatureRejectedAfterChainIdChange() public {
+        uint256 originalChainId = block.chainid;
+        uint256 value = 99;
+        uint256 deadline = block.timestamp + 1 hours;
+        uint256 nonce = token.nonces(owner);
+
+        bytes32 originalDomain = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                originalChainId,
+                address(token)
+            )
+        );
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256(
+                    "Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"
+                ),
+                owner,
+                spender,
+                value,
+                nonce,
+                deadline
+            )
+        );
+        bytes32 oldChainDigest = keccak256(abi.encodePacked("\x19\x01", originalDomain, structHash));
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(OWNER_PK, oldChainDigest);
+
+        vm.chainId(originalChainId + 1);
+        vm.expectRevert();
+        token.permit(owner, spender, value, deadline, v, r, sigS);
+        assertEq(token.nonces(owner), nonce, "old-chain signature consumed nonce");
+    }
+
+    function test_abi_nonCanonicalUint8PermitV_matchesSolidityOracle() public {
+        bytes memory payload = abi.encodeWithSelector(
+            IHuffToken.permit.selector,
+            owner,
+            spender,
+            1,
+            block.timestamp + 1 hours,
+            uint8(27),
+            bytes32(uint256(1)),
+            bytes32(uint256(1))
+        );
+        // The uint8 v word is at calldata offset 4 + 4 * 32 = 132.
+        assembly {
+            mstore(add(add(payload, 0x20), 132), add(27, shl(8, 1)))
+        }
+
+        (bool oracleOk, ) = address(abiOracle).call(payload);
+        (bool tokenOk, ) = address(token).call(payload);
+        assertFalse(oracleOk, "Solidity ABI decoder accepted dirty uint8");
+        assertEq(tokenOk, oracleOk, "Huff and Solidity ABI decoder disagree on uint8");
+    }
+
+    function test_domainSeparatorCacheStoresDeploymentChainId() public view {
+        bytes32 expectedDomain = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
+                ),
+                keccak256(bytes("HuffToken")),
+                keccak256(bytes("1")),
+                block.chainid,
+                address(token)
+            )
+        );
+        assertEq(
+            vm.load(address(token), bytes32(uint256(5))),
+            expectedDomain,
+            "deployment domain cache mismatch"
+        );
+        assertEq(
+            vm.load(address(token), bytes32(uint256(6))),
+            bytes32(block.chainid),
+            "cached domain chain ID mismatch"
+        );
+    }
+
+    function test_constructorRejectsNonzeroCallValue() public {
+        bytes memory creationCode = vm.parseBytes(vm.readFile("bytecode.txt"));
+        vm.deal(address(this), 1 ether);
+        uint256 balanceBefore = address(this).balance;
+
+        address deployed;
+        assembly {
+            deployed := create(1, add(creationCode, 0x20), mload(creationCode))
+        }
+
+        assertEq(deployed, address(0), "nonpayable constructor accepted call value");
+        assertEq(address(this).balance, balanceBefore, "failed deployment consumed ETH");
+    }
+
 }

@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [master]
   pull_request:
+    branches: [master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -11,12 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (with submodules)
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           submodules: recursive
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.10.1
 
       - name: Install Huff (huffc 0.3.2)
         run: |
@@ -24,7 +31,8 @@ jobs:
           # Pull the compiler binary straight from the GitHub release rather than
           # get.huff.sh, which intermittently returns an empty reply on CI.
           curl -fsSL -o /tmp/huff.tar.gz \
-            https://github.com/huff-language/huff-rs/releases/download/nightly/huff_nightly_linux_amd64.tar.gz
+            https://github.com/huff-language/huff-rs/releases/download/nightly-4c4ae27378224b6a3a1afd35116f0da710ff1418/huff_nightly_linux_amd64.tar.gz
+          echo '5d007ef99905f0cbcf0b6503d77670ae099293cf8bc3894f408f200c1dc089d3  /tmp/huff.tar.gz' | sha256sum --check -
           tar -xzf /tmp/huff.tar.gz -C "$HOME/.huff/bin"
           chmod +x "$HOME/.huff/bin/huffc"
           echo "$HOME/.huff/bin" >> "$GITHUB_PATH"
@@ -32,10 +40,24 @@ jobs:
       - name: Show toolchain versions
         run: |
           forge --version
+          test "$(huffc --version)" = "huffc 0.3.2"
           huffc --version
 
       - name: Verify committed bytecode matches Huff source
         run: make verify-bytecode
 
-      - name: Run test suite
-        run: forge test -vvv
+      - name: Analyze EVM stack and control flow
+        run: make stack-check
+
+      - name: Mutation-test the stack analyzer
+        run: make stack-check-test
+
+      - name: Run test suite against committed bytecode
+        run: make test
+
+      - name: Preserve compiler output for artifact review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: huff-build-${{ github.sha }}
+          path: bytecode.txt
+          if-no-files-found: error

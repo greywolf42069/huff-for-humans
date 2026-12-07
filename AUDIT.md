@@ -3,11 +3,9 @@
 Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 `bytecode.txt`, and the Foundry test suites under `test/`.
 
-Method: manual review of the Huff/EVM logic (stack-effect tracing of every macro and
-branch), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
+Method: manual handler-by-handler stack/control-flow review (including branch joins and terminal failure paths), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
-the **standard** rather than against its own constants. All 93 tests pass after the
-fixes below.
+the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 135 tests passing at CI commit `b4f45e06860cf309e920f52f54a77132803bf3db` after ABI, arithmetic, nested mapping, chain-ID domain, ownership-event, and void-return corrections.
 
 ---
 
@@ -141,20 +139,68 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 ---
 
+## Additional findings from the current audit pass
+
+### M-2 — Static ABI handlers accepted truncated arguments and non-canonical address words (Fixed)
+
+**Impact:** malformed raw calldata could be interpreted differently from Solidity's ABI decoder. In particular, missing words are zero-filled by `CALLDATALOAD`, and nonzero upper address bits are not automatically rejected by Huff.
+
+**Fix:** all static-argument handlers now enforce their minimum calldata size and all address arguments reject nonzero upper 96 bits before use.
+
+**Regression evidence:** selector-only calls are rejected across all 11 static-argument selectors; malformed address words are rejected across the corresponding argument positions. The full CI suite passes.
+
+### M-3 — Addition overflow could wrap balances, supply, or permit nonces (Fixed)
+
+**Impact:** an owner mint at the uint256 boundary could wrap a balance or total supply; permit nonce increment could theoretically wrap and re-enable old nonce space.
+
+**Fix:** mint balance and total-supply additions, transfer recipient credits, and permit nonce increments now check for wraparound and revert atomically.
+
+**Regression evidence:** mint overflow is tested at `uint256.max`; nonce overflow is tested by setting the nonce mapping slot to `uint256.max` and submitting a correctly signed digest. Both revert without changing the prior value.
+
+
+### L-2 — Nested allowance mapping keys were hashed in reverse order (Fixed)
+
+**Impact:** all internal allowance paths used the same noncanonical slot derivation, so ordinary approve/allowance/transferFrom tests passed. However, allowance values were stored at `keccak256(abi.encode(innerSlot, spender))` rather than Solidity's nested-mapping slot `keccak256(abi.encode(spender, innerSlot))`. This broke the documented Solidity-compatible storage layout and would complicate direct storage inspection, proofs, migration, or interoperability with tooling expecting the declared mapping layout.
+
+**Fix:** removed the erroneous second-hash stack swap in `allowance`, `approve`, `transferFrom`, `burnFrom`, and `permit`.
+
+**Regression evidence:** tests independently derive the expected mapping slot with `keccak256(abi.encode(owner, 2))` followed by `keccak256(abi.encode(spender, innerSlot))`, then compare `vm.load` with the expected allowance after both `approve` and `permit`. The corrected source passed the 116-test CI run.
+
+
+### M-4 — Cached EIP-712 domain separator became stale after chain-ID changes (Fixed)
+
+**Impact:** the deployment-time domain separator included the original chain ID. If the chain ID changed after a fork or network transition, permit signatures would continue using the cached old domain, weakening EIP-712 replay separation and diverging from the current execution chain's domain.
+
+**Fix:** cache both the domain separator and its deployment chain ID. `DOMAIN_SEPARATOR()` returns the cache only while `CHAINID` matches; otherwise it reconstructs the domain separator. `permit` always reconstructs the separator using the current `CHAINID`.
+
+**Regression evidence:** tests change Foundry's chain ID, independently derive the expected domain separator, and submit a correctly signed permit for the new chain ID. Both pass in the 116-test CI run.
+
+
+### L-3 — Constructor accepted nonzero call value (Fixed)
+
+**Impact:** deployment with nonzero `msg.value` succeeded even though the token has no payable constructor or ETH withdrawal path. A deployer could accidentally strand ETH in the contract.
+
+**Fix:** the constructor checks `CALLVALUE` before writing storage and reverts with the fixed-width `Nonpayable` reason word when value is nonzero.
+
+**Regression evidence:** `test_constructorRejectsNonzeroCallValue` deploys the committed creation bytecode with value and asserts that `CREATE` returns the zero address and the deployer's balance is unchanged. The 117-test CI run passes with committed-bytecode verification.
+
+
+
+### L-4 — Void handlers returned data contrary to their ABI and ownership transfer omitted its event (Fixed)
+
+**Impact:** mint(address,uint256) and transferOwnership(address) are declared with no return values, but their handlers returned a 32-byte word containing 1. That is observable ABI behavior inconsistent with the declared interface. In addition, ownership changes updated slot 0x03 without emitting OwnershipTransferred, leaving event-driven indexers without the ownership transition.
+
+**Fix:** both void handlers now terminate with STOP and return empty data. transferOwnership also emits OwnershipTransferred(previousOwner, newOwner) with the standard indexed-topic layout.
+
+**Regression evidence:** the Solidity behavioral reference already models the ownership event and void return behavior. Differential tests now compare exact successful return bytes and logs for approve, mint, burn, transfer, transferFrom, burnFrom, permit, and ownership transfer. The 135-test CI run passes with committed-bytecode verification, the structural stack/control-flow checker, and seven analyzer mutation tests.
+
+EIP-712 domain separation still depends on chain-ID uniqueness: two forks that retain the same chain ID and verifying-contract address are indistinguishable to the domain separator.
+
 ## Known limitations (by design — documented, not bugs)
 
-1. **Unchecked arithmetic.** Balances and `totalSupply` use raw `add`/`sub`. The `sub`
-   paths are guarded by explicit `bal < amount` checks. The `add` paths
-   (`mint`, transfer credit) are unguarded; `mint` is owner-only, and transfer credits
-   are bounded by conservation, so realistic flows cannot overflow. A malicious owner can
-   overflow `totalSupply` via `mint` — see `test_mint_totalSupplyOverflowWraps`, which
-   pins this as a conscious, documented property.
-2. **Cached domain separator.** Computed once at deploy. If the chain undergoes a
-   chain-id change (replay-protection fork), the cached separator becomes stale. Standard
-   for most cached EIP-712 implementations; acceptable for this token's scope.
-3. **`approve`/`transfer` to the zero address revert.** Intentional (OpenZeppelin-style
-   guard), slightly stricter than the bare ERC-20 spec.
-4. **No `permit` zero-value short-circuit / no EIP-1271 support.** EOA signatures only.
+1. **`approve`/`transfer` to the zero address revert.** Intentional guard, slightly
+   stricter than the bare ERC-20 specification.
+2. **No EIP-1271 support.** Permit supports EOA ECDSA signatures through `ecrecover` only.
 
 ---
 
@@ -163,5 +209,5 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 ```bash
 git submodule update --init --recursive
 make verify-bytecode   # asserts bytecode.txt matches the Huff source
-make test              # 93 tests, 0 failures
+make test              # 135 tests, 0 failures (latest CI baseline)
 ```
