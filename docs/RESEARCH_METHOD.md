@@ -88,3 +88,15 @@ Severity should follow demonstrated impact and reachability, not dramatic wordin
 ## Scope boundary
 
 This is an educational and self-audit repository, not a third-party security certification. Passing its tests does not establish ERC-20 compliance in every integration, formal verification, or production readiness.
+
+
+## Latest verified CI snapshot
+
+- Source commit: `d97e5a1b2931ab5f5db3bceac29f223fbcb8eecf`
+- Huff compiler: `huffc 0.3.2`
+- Foundry: `1.10.1`
+- Test suites: 4 debug + 27 audit + 68 functional/fuzz = 99 passed, 0 failed, 0 skipped.
+- Deployed runtime: 2,509 bytes.
+- Build: CI compiled the Huff source and tested the freshly generated `bytecode.txt` artifact.
+
+This snapshot is an observed CI result. It is not a third-party audit, formal verification, or evidence that the current branch head has identical output until its own CI run passes.
