@@ -747,7 +747,7 @@ contract SimpleHuffTokenAuditTest is Test {
                 deadline
             )
         );
-        bytes32 digest = keccak256(abi.encodePacked("\\x19\\x01", domainSeparator, structHash));
+        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash));
         (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(OWNER_PK, digest);
 
         token.permit(owner, spender, value, deadline, v, r, sigS);
