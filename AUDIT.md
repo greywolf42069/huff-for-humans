@@ -6,8 +6,7 @@ Scope: [`SimpleHuffToken.huff`](./SimpleHuffToken.huff) (v3.0), the compiled
 Method: manual review of the Huff/EVM logic (stack-effect tracing of every macro and
 branch), reconstruction of the EIP-712/EIP-2612 constants from their canonical strings,
 and an adversarial Foundry suite (`test/Audit.t.sol`) that checks the contract against
-the **standard** rather than against its own constants. All 93 tests pass after the
-fixes below.
+the **standard** rather than against its own constants. The original 93-test baseline has since been extended. CI verified 99 tests passing at source commit `d97e5a1b2931ab5f5db3bceac29f223fbcb8eecf` before the latest documentation synchronization.
 
 ---
 
@@ -141,20 +140,32 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 
 ---
 
+## Additional findings from the current audit pass
+
+### M-2 — Static ABI handlers accepted truncated arguments and non-canonical address words (Fixed)
+
+**Impact:** malformed raw calldata could be interpreted differently from Solidity's ABI decoder. In particular, missing words are zero-filled by `CALLDATALOAD`, and nonzero upper address bits are not automatically rejected by Huff.
+
+**Fix:** all static-argument handlers now enforce their minimum calldata size and all address arguments reject nonzero upper 96 bits before use.
+
+**Regression evidence:** selector-only calls are rejected across all 11 static-argument selectors; malformed address words are rejected across the corresponding argument positions. The full CI suite passes.
+
+### M-3 — Addition overflow could wrap balances, supply, or permit nonces (Fixed)
+
+**Impact:** an owner mint at the uint256 boundary could wrap a balance or total supply; permit nonce increment could theoretically wrap and re-enable old nonce space.
+
+**Fix:** mint balance and total-supply additions, transfer recipient credits, and permit nonce increments now check for wraparound and revert atomically.
+
+**Regression evidence:** mint overflow is tested at `uint256.max`; nonce overflow is tested by setting the nonce mapping slot to `uint256.max` and submitting a correctly signed digest. Both revert without changing the prior value.
+
 ## Known limitations (by design — documented, not bugs)
 
-1. **Unchecked arithmetic.** Balances and `totalSupply` use raw `add`/`sub`. The `sub`
-   paths are guarded by explicit `bal < amount` checks. The `add` paths
-   (`mint`, transfer credit) are unguarded; `mint` is owner-only, and transfer credits
-   are bounded by conservation, so realistic flows cannot overflow. A malicious owner can
-   overflow `totalSupply` via `mint` — see `test_mint_totalSupplyOverflowWraps`, which
-   pins this as a conscious, documented property.
-2. **Cached domain separator.** Computed once at deploy. If the chain undergoes a
-   chain-id change (replay-protection fork), the cached separator becomes stale. Standard
-   for most cached EIP-712 implementations; acceptable for this token's scope.
-3. **`approve`/`transfer` to the zero address revert.** Intentional (OpenZeppelin-style
-   guard), slightly stricter than the bare ERC-20 spec.
-4. **No `permit` zero-value short-circuit / no EIP-1271 support.** EOA signatures only.
+1. **Cached domain separator.** Computed once at deploy. If the chain undergoes a
+   chain-id change (replay-protection fork), the cached separator becomes stale. This
+   remains an explicit design limitation.
+2. **`approve`/`transfer` to the zero address revert.** Intentional guard, slightly
+   stricter than the bare ERC-20 specification.
+3. **No EIP-1271 support.** Permit supports EOA ECDSA signatures through `ecrecover` only.
 
 ---
 
@@ -163,5 +174,5 @@ payable, so any non-zero value reverts before dispatch (~6 bytes; runtime grew
 ```bash
 git submodule update --init --recursive
 make verify-bytecode   # asserts bytecode.txt matches the Huff source
-make test              # 93 tests, 0 failures
+make test              # 99 tests, 0 failures (latest CI baseline)
 ```
